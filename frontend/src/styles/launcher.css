@@ -1,0 +1,246 @@
+/* ============================================================================
+ * OmniBench Modular Launcher Hub & Standalone Tool Window Shells
+ * ============================================================================ */
+
+.launcher-shell {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 20px 28px 18px;
+    gap: 20px;
+}
+.launcher-shell.hidden {
+    display: none !important;
+}
+
+.launcher-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-shrink: 0;
+}
+.launcher-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.launcher-brand-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--text);
+}
+.launcher-brand-sub {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-faint);
+}
+.launcher-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.launcher-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 920px;
+    width: 100%;
+    margin: 0 auto;
+    gap: 18px;
+    overflow-y: auto;
+    padding: 4px 2px;
+}
+
+.launcher-intro {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.launcher-intro h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+}
+.launcher-intro p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.launcher-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+@media (max-width: 780px) {
+    .launcher-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.tool-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border-radius: 18px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+    cursor: pointer;
+    color: var(--text);
+    transition: transform 0.18s cubic-bezier(0.2, 0.85, 0.2, 1), border-color 0.16s ease, box-shadow 0.18s ease, background 0.16s ease;
+}
+.tool-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent);
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.2);
+}
+.tool-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.tool-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+.tool-icon svg {
+    width: 22px;
+    height: 22px;
+}
+.tool-icon-deploy {
+    background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    color: #fff;
+}
+.tool-icon-markdown {
+    background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+    color: #fff;
+}
+.tool-icon-translator {
+    background: linear-gradient(135deg, #10b981, #047857);
+    color: #fff;
+}
+.tool-open-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.tool-card:hover .tool-open-badge {
+    background: var(--accent);
+    color: #ffffff;
+}
+.tool-card-title {
+    font-size: 16.5px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+}
+.tool-card-desc {
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    flex: 1;
+}
+.tool-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 2px;
+}
+.tool-tag {
+    font-size: 10.8px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+}
+
+.launcher-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-faint);
+    flex-shrink: 0;
+}
+
+/* Standalone Markdown Window: hide Deploy sidebar & workbench completely */
+body.tool-standalone-markdown .sidebar,
+body.tool-standalone-markdown #global-context-bar,
+body.tool-standalone-markdown #workbench {
+    display: none !important;
+}
+body.tool-standalone-markdown .app-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* Peek Wallpaper Mode on Launcher & Translator */
+body.peek-wallpaper .launcher-body,
+body.peek-wallpaper .launcher-footer,
+body.peek-wallpaper .tr-main,
+body.peek-wallpaper .tr-history-bar {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+/* Launcher Hub Close-Action Radio Cards */
+.close-opt-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface-2);
+    cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease;
+}
+.close-opt-card:hover {
+    border-color: var(--accent-border);
+    background: var(--bg-hover);
+}
+.close-opt-card:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+.close-opt-card input[type="radio"] {
+    margin-top: 3px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+}
+.close-opt-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 3px;
+}
+.close-opt-desc {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--text-muted);
+}

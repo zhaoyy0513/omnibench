@@ -1,0 +1,397 @@
+/* ============================================================================
+   Poly Deploy 2.0 — Precision Ops Deck Design Tokens (Dual Theme + Glass)
+   ============================================================================ */
+
+:root,
+:root[data-theme="dark"] {
+    --bg: #0b0e14;
+    --bg-sidebar: #0f131c;
+    --bg-elevated: #141924;
+    --bg-surface-2: #1a202e;
+    --bg-hover: #20283a;
+    --bg-active: rgba(79, 140, 255, 0.14);
+    --panel-rgb: 20, 25, 36;
+    --sidebar-rgb: 15, 19, 28;
+
+    --border: rgba(255, 255, 255, 0.075);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+    --text: #e7ecf5;
+    --text-secondary: #a2aec2;
+    --text-muted: #7f8ba3;
+    --text-faint: #59647a;
+
+    --accent: #4f8cff;
+    --accent-hover: #3b7bf6;
+    --accent-dim: rgba(79, 140, 255, 0.14);
+    --accent-border: rgba(79, 140, 255, 0.34);
+
+    --green: #22c983;
+    --green-dim: rgba(34, 201, 131, 0.14);
+    --yellow: #f5a524;
+    --yellow-dim: rgba(245, 165, 36, 0.15);
+    --red: #f24b59;
+    --red-dim: rgba(242, 75, 89, 0.14);
+    --purple: #9b7aff;
+    --purple-dim: rgba(155, 122, 255, 0.15);
+    --cyan: #25c2e6;
+    --cyan-dim: rgba(37, 194, 230, 0.14);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+    --ambient-glow: radial-gradient(640px 220px at 22% -40px, rgba(79, 140, 255, 0.09), transparent 70%);
+    color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+    --bg: #f2f5fa;
+    --bg-sidebar: #fafbfd;
+    --bg-elevated: #ffffff;
+    --bg-surface-2: #f5f7fb;
+    --bg-hover: #eaeef6;
+    --bg-active: rgba(37, 99, 235, 0.1);
+    --panel-rgb: 255, 255, 255;
+    --sidebar-rgb: 250, 251, 253;
+
+    --border: #e1e6f0;
+    --border-strong: #c7d0e0;
+    --inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+
+    --text: #131822;
+    --text-secondary: #3f4a5e;
+    --text-muted: #647087;
+    --text-faint: #8c97ad;
+
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-dim: rgba(37, 99, 235, 0.1);
+    --accent-border: rgba(37, 99, 235, 0.28);
+
+    --green: #129e63;
+    --green-dim: rgba(18, 158, 99, 0.11);
+    --yellow: #c87f0a;
+    --yellow-dim: rgba(200, 127, 10, 0.12);
+    --red: #dc3545;
+    --red-dim: rgba(220, 53, 69, 0.1);
+    --purple: #7251d3;
+    --purple-dim: rgba(114, 81, 211, 0.12);
+    --cyan: #0891b2;
+    --cyan-dim: rgba(8, 145, 178, 0.11);
+
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 12px 28px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 24px 56px rgba(15, 23, 42, 0.18);
+
+    --ambient-glow: radial-gradient(640px 220px at 22% -40px, rgba(37, 99, 235, 0.06), transparent 70%);
+    color-scheme: light;
+}
+
+:root {
+    --sidebar-w: 224px;
+    --radius-xs: 5px;
+    --radius-sm: 7px;
+    --radius: 9px;
+    --radius-lg: 13px;
+    --row-pad-y: 9px;
+    --font-sans: "Plus Jakarta Sans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI Variable", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas, monospace;
+}
+
+body.density-compact {
+    --row-pad-y: 5.5px;
+    font-size: 12.5px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+/* Solid background lives on html so negative z-index #bg-image-layer on body remains visible */
+html {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-user-select: none;
+    user-select: none;
+    --wails-draggable: no-drag;
+    --panel-alpha: 0.22;
+    --panel-blur: 0px;
+}
+
+button, input, select, textarea, .wb-term-host, .data-table {
+    --wails-draggable: no-drag;
+}
+
+input, select, textarea {
+    -webkit-user-select: text;
+    user-select: text;
+    font-family: inherit;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text-faint);
+}
+
+/* ============================================================================
+   Crystal-Clear Right Workspace + Frosted Pearl Left Dock System
+   - Left Sidebar gets an adaptive pearl/obsidian frosted glass sheen so nav
+     icons & server names stay 100% razor-sharp even over dark wallpaper edges!
+   - Right Workspace stays crystal-clear (--panel-blur: 0px by default) so the
+     character's face & eyes shine right through unobstructed!
+   ============================================================================ */
+
+body.has-bg .app-shell {
+    background-image: none;
+}
+
+/* 1. Left Sidebar: Adaptive Frosted Pearl / Obsidian Glass Rail */
+:root[data-theme="light"] body.has-bg:not(.bg-scope-right) .sidebar {
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.76) 0%,
+        rgba(252, 248, 255, 0.68) 55%,
+        rgba(255, 255, 255, 0.76) 100%
+    );
+    backdrop-filter: blur(18px) saturate(1.3);
+    border-right: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="dark"] body.has-bg:not(.bg-scope-right) .sidebar {
+    background: linear-gradient(
+        180deg,
+        rgba(15, 19, 30, 0.78) 0%,
+        rgba(18, 23, 36, 0.70) 55%,
+        rgba(15, 19, 30, 0.80) 100%
+    );
+    backdrop-filter: blur(18px) saturate(1.3);
+    border-right: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.32);
+}
+
+body.has-bg:not(.bg-scope-right) .sidebar-footer {
+    background: transparent;
+    border-top-color: rgba(148, 163, 184, 0.25);
+}
+
+/* High-legibility sidebar labels, white specular shimmer active pill & crisp badges */
+:root[data-theme="light"] body.has-bg .sidebar .nav-item,
+:root[data-theme="light"] body.has-bg .sidebar .quick-target-item {
+    color: #171e2c;
+    font-weight: 600;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+:root[data-theme="light"] body.has-bg .sidebar .sidebar-section-head,
+:root[data-theme="light"] body.has-bg .sidebar .brand-sub {
+    color: #3f4b63;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+:root[data-theme="light"] body.has-bg .sidebar .nav-item:hover,
+:root[data-theme="light"] body.has-bg .sidebar .quick-target-item:hover {
+    background: rgba(255, 255, 255, 0.62);
+}
+:root[data-theme="light"] body.has-bg .sidebar .nav-item.active {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(240, 247, 255, 0.88));
+    color: #1d4ed8;
+    border-color: rgba(255, 255, 255, 0.95);
+    box-shadow: inset 0 1px 0 #ffffff, 0 4px 14px rgba(37, 99, 235, 0.14);
+}
+:root[data-theme="light"] body.has-bg .sidebar .quick-target-item.active {
+    background: rgba(255, 255, 255, 0.94);
+    border-color: rgba(255, 255, 255, 0.95);
+    box-shadow: inset 0 1px 0 #ffffff, 0 3px 10px rgba(15, 23, 42, 0.09);
+}
+:root[data-theme="light"] body.has-bg .sidebar .nav-badge {
+    background: rgba(255, 255, 255, 0.88);
+    color: #273247;
+    border-color: rgba(203, 213, 225, 0.7);
+}
+:root[data-theme="light"] body.has-bg .sidebar .sidebar-settings-btn,
+:root[data-theme="light"] body.has-bg .sidebar .sidebar-quick-toggles .btn-ghost {
+    background: rgba(255, 255, 255, 0.82);
+    border-color: rgba(255, 255, 255, 0.92);
+    color: #131822;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme="dark"] body.has-bg .sidebar .nav-item,
+:root[data-theme="dark"] body.has-bg .sidebar .quick-target-item {
+    color: #eef2ff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+:root[data-theme="dark"] body.has-bg .sidebar .nav-item.active {
+    background: linear-gradient(135deg, rgba(79, 140, 255, 0.30), rgba(255, 158, 188, 0.16));
+    color: #ffffff;
+    border-color: rgba(147, 197, 253, 0.45);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+/* 2. Right Main Workspace: Crystal-Clear See-Through (--panel-blur: 0px default) */
+body.has-bg .context-bar {
+    background: rgba(var(--panel-rgb), min(0.88, calc(var(--panel-alpha) + 0.08)));
+    backdrop-filter: blur(var(--panel-blur));
+    border-bottom-color: rgba(255, 255, 255, 0.32);
+}
+
+body.has-bg .kpi-card,
+body.has-bg .table-card,
+body.has-bg .project-card,
+body.has-bg .node-card,
+body.has-bg .df-card {
+    background: rgba(var(--panel-rgb), var(--panel-alpha));
+    backdrop-filter: blur(var(--panel-blur));
+}
+
+:root[data-theme="light"] body.has-bg .kpi-card,
+:root[data-theme="light"] body.has-bg .table-card,
+:root[data-theme="light"] body.has-bg .project-card,
+:root[data-theme="light"] body.has-bg .node-card,
+:root[data-theme="light"] body.has-bg .df-card {
+    border-color: rgba(255, 255, 255, 0.72);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+body.has-bg .data-table thead th {
+    background: rgba(var(--panel-rgb), min(0.88, calc(var(--panel-alpha) + 0.10)));
+}
+body.has-bg .data-table tbody tr:hover {
+    background: rgba(var(--panel-rgb), min(0.9, calc(var(--panel-alpha) + 0.16)));
+}
+body.has-bg .search-box input,
+body.has-bg .segmented,
+body.has-bg .action-bar,
+body.has-bg .views-host .btn-ghost,
+body.has-bg .switcher-trigger,
+body.has-bg .pinned-pill:not(.active) {
+    background: rgba(var(--panel-rgb), min(0.92, calc(var(--panel-alpha) + 0.24)));
+    backdrop-filter: blur(var(--panel-blur));
+}
+
+/* Promote faint gray labels on transparent right workspace so headers/icons never wash out */
+:root[data-theme="light"] body.has-bg.high-trans .kpi-label,
+:root[data-theme="light"] body.has-bg.high-trans .kpi-sub,
+:root[data-theme="light"] body.has-bg.high-trans .data-table thead th,
+:root[data-theme="light"] body.has-bg.high-trans .status-meta,
+:root[data-theme="light"] body.has-bg.high-trans .c-id-sub {
+    color: #1f2937;
+    font-weight: 600;
+}
+
+:root[data-theme="light"] body.has-bg.high-trans .main-view,
+:root[data-theme="light"] body.has-bg.high-trans .context-bar {
+    text-shadow:
+        0 0 4px rgba(255, 255, 255, 0.98),
+        0 0 10px rgba(255, 255, 255, 0.92),
+        0 1px 2px rgba(255, 255, 255, 0.95);
+}
+:root[data-theme="light"] body.has-bg.high-trans .action-bar .icon-btn {
+    color: #1e293b;
+    filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95));
+}
+:root[data-theme="light"] body.has-bg.high-trans .btn-primary,
+:root[data-theme="light"] body.has-bg.high-trans .btn-danger,
+:root[data-theme="light"] body.has-bg.high-trans .proto-tag,
+:root[data-theme="light"] body.has-bg.high-trans .pill-accent {
+    text-shadow: none;
+}
+
+:root[data-theme="dark"] body.has-bg.high-trans .kpi-label,
+:root[data-theme="dark"] body.has-bg.high-trans .data-table thead th,
+:root[data-theme="dark"] body.has-bg.high-trans .status-meta {
+    color: #e2e8f0;
+}
+:root[data-theme="dark"] body.has-bg.high-trans .main-view,
+:root[data-theme="dark"] body.has-bg.high-trans .context-bar {
+    text-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.96),
+        0 0 10px rgba(0, 0, 0, 0.85);
+}
+:root[data-theme="dark"] body.has-bg.high-trans .action-bar .icon-btn {
+    color: #f1f5f9;
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+}
+
+/* Floating modals & dropdown popovers keep crisp readable backdrop */
+body.has-bg .modal,
+body.has-bg .switcher-popover {
+    background: rgba(var(--panel-rgb), 0.93);
+    backdrop-filter: blur(16px);
+}
+
+/* 1-Click Pure Peek Wallpaper Mode: 100% zero ghost text + unmistakable exit button */
+body.has-bg .views-host > .main-view,
+body.has-bg .workbench,
+body.has-bg .context-bar,
+body.has-bg .context-bar-left,
+body.has-bg #context-host-hint {
+    transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+body.has-bg.peek-wallpaper .views-host > .main-view,
+body.has-bg.peek-wallpaper .workbench,
+body.has-bg.peek-wallpaper .context-bar-left,
+body.has-bg.peek-wallpaper #context-host-hint {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+body.has-bg.peek-wallpaper .context-bar {
+    background: transparent !important;
+    border-bottom-color: transparent !important;
+    backdrop-filter: none !important;
+}
+
+body.has-bg.peek-wallpaper #btn-peek-wallpaper {
+    background: linear-gradient(135deg, #2563eb, #4f46e5) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.55) !important;
+    text-shadow: none !important;
+    box-shadow: 0 4px 16px rgba(37, 99, 235, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+}
+body.has-bg.peek-wallpaper #btn-peek-wallpaper:hover {
+    filter: brightness(1.08);
+}

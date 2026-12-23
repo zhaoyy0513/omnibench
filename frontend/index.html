@@ -1,0 +1,1842 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+    <title>OmniBench</title>
+</head>
+<body>
+
+<!-- ==================== 0. OMNIBENCH LAUNCHER HUB (/?tool=launcher, React + Motion) ==================== -->
+<div id="launcher-shell" class="hidden"></div>
+
+<!-- ==================== 1. STANDALONE TRANSLATOR WINDOW (/?tool=translator, React + Motion) ==================== -->
+<div id="translator-shell" class="hidden"></div>
+
+<div id="app-shell" class="app-shell hidden">
+    <!-- ==================== STRICT 100vh CONTAINED SIDEBAR ==================== -->
+    <aside class="sidebar">
+        <div class="sidebar-brand-bar">
+            <div class="brand-lockup">
+                <span id="brand-avatar-btn" class="brand-avatar-badge" title="Poly Deploy · 点击可一键赏图预览壁纸">
+                    <img class="brand-avatar-img" src="/brand-avatar.png" alt="Poly Deploy"/>
+                </span>
+                <div class="brand-text">
+                    <span class="brand-title">OmniBench</span>
+                    <span class="brand-sub">Deploy Module</span>
+                </div>
+            </div>
+            <button id="btn-toggle-sidebar" class="icon-btn icon-btn-sm" type="button" title="折叠 / 展开侧边导航栏">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+            </button>
+        </div>
+
+        <nav class="primary-nav" aria-label="主工作区">
+            <button id="nav-containers" class="nav-item active" type="button" title="容器管理">
+                <span class="nav-icon-tile tile-blue">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                </span>
+                <span class="nav-item-label" data-i18n="nav.containers">容器管理</span>
+                <span id="badge-containers" class="nav-badge">0</span>
+            </button>
+            <button id="nav-images" class="nav-item" type="button" title="镜像与空间">
+                <span class="nav-icon-tile tile-cyan">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                </span>
+                <span class="nav-item-label" data-i18n="nav.images">镜像与空间</span>
+                <span id="badge-images" class="nav-badge">0</span>
+            </button>
+            <button id="nav-projects" class="nav-item" type="button" title="构建流水线">
+                <span class="nav-icon-tile tile-amber">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                </span>
+                <span class="nav-item-label" data-i18n="nav.projects">构建流水线</span>
+                <span id="badge-projects" class="nav-badge">0</span>
+            </button>
+            <button id="nav-nodes" class="nav-item" type="button" title="服务器节点管理">
+                <span class="nav-icon-tile tile-emerald">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                </span>
+                <span class="nav-item-label" data-i18n="nav.nodes">服务器节点</span>
+                <span id="badge-nodes" class="nav-badge">1</span>
+            </button>
+        </nav>
+
+        <!-- Compact Quick/Pinned Nodes List (scrollable & strictly bounded so bottom settings NEVER overflow!) -->
+        <div class="sidebar-quick-section">
+            <div class="sidebar-section-head">
+                <span data-i18n="targets.quick" style="flex-shrink:0;">快捷节点</span>
+                <div class="quick-head-actions">
+                    <div class="quick-search-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input id="quick-target-search" class="quick-search-input" type="search" placeholder="筛选节点…"/>
+                    </div>
+                    <button id="btn-add-target-quick" class="icon-btn icon-btn-sm accent" type="button" title="添加远程服务器">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <ul id="quick-target-list" class="quick-target-list"></ul>
+        </div>
+
+        <!-- Permanently Visible Bottom Settings & Theme/Lang Quick Footer -->
+        <div class="sidebar-footer">
+            <button id="btn-open-settings" class="sidebar-settings-btn" type="button" title="打开偏好设置（语言 / 壁纸 / 连接超时 / 终端）">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span class="sidebar-settings-label" data-i18n="settings.btn">偏好设置</span>
+            </button>
+            <div class="sidebar-quick-toggles">
+                <button id="btn-open-launcher" class="btn btn-ghost btn-xs" type="button" title="回到 OmniBench 主工具台">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    <span>工具台</span>
+                </button>
+                <button id="btn-quick-lang" class="btn btn-ghost btn-xs" type="button" title="快速切换中/英文">
+                    <span>中 / EN</span>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ==================== RIGHT WORKSPACE + DOCKABLE WORKBENCH ==================== -->
+    <div id="workspace-split" class="workspace-split">
+        <div class="views-host">
+
+            <!-- Top Global Server Switcher Bar (visible on Containers & Images) -->
+            <div id="global-context-bar" class="context-bar">
+                <div class="context-bar-left">
+                    <button id="switcher-trigger" class="switcher-trigger" type="button" title="点击搜索切换任意服务器节点 (快捷键 Ctrl+K)">
+                        <span id="switcher-cur-dot" class="target-dot online"></span>
+                        <span id="switcher-cur-name" class="switcher-trigger-name">本机 Docker</span>
+                        <span id="switcher-cur-proto" class="proto-tag proto-local">LOCAL</span>
+                        <span class="switcher-kbd">Ctrl+K ▾</span>
+                    </button>
+                    <div id="pinned-pills" class="pinned-pills"></div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                    <span id="context-host-hint" class="status-meta">Local Docker Engine</span>
+                    <button id="btn-random-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机获取一张新动漫壁纸并预览，满意后再替换">
+                        🎲 换壁纸
+                    </button>
+                    <button id="btn-peek-wallpaper" class="btn btn-ghost btn-xs peek-wallpaper-btn" type="button" title="暂时隐去面板欣赏完整壁纸（再次点击恢复）">
+                        👁 赏图
+                    </button>
+                </div>
+
+                <!-- Searchable Server Switcher Floating Popover -->
+                <div id="switcher-popover" class="switcher-popover hidden">
+                    <div class="switcher-search-wrap">
+                        <input id="switcher-search" type="search" placeholder="输入服务器名称、IP 或用户名快速切换…"/>
+                    </div>
+                    <div id="switcher-list" class="switcher-list"></div>
+                    <div class="switcher-foot">
+                        <button id="switcher-btn-manage" class="btn btn-ghost btn-xs" type="button">管理全部节点 & 批量巡检</button>
+                        <button id="switcher-btn-add" class="btn btn-primary btn-xs" type="button">+ 添加服务器</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========== 1. CONTAINERS VIEW ========== -->
+            <main id="view-containers" class="main-view">
+                <header class="view-header">
+                    <div class="view-title-group">
+                        <h1 data-i18n="nav.containers">容器管理</h1>
+                        <span id="containers-sync-status" class="status-meta"></span>
+                    </div>
+                    <div class="view-actions">
+                        <button id="btn-toggle-stats" class="btn btn-primary btn-xs" type="button" title="开启或暂停容器 CPU/内存实时采集">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                            <span>资源监控</span>
+                        </button>
+                        <button id="btn-refresh-containers" class="btn btn-ghost btn-xs" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                            <span data-i18n="btn.refresh">刷新</span>
+                        </button>
+                    </div>
+                </header>
+
+                <section class="kpi-strip">
+                    <div class="kpi-card">
+                        <span class="kpi-label" data-i18n="kpi.running">运行中容器</span>
+                        <span id="kpi-running" class="kpi-value" style="color:var(--green);">0</span>
+                        <span class="kpi-sub">Active tasks</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label" data-i18n="kpi.stopped">已停止 / 其他</span>
+                        <span id="kpi-stopped" class="kpi-value">0</span>
+                        <span class="kpi-sub">Exited / Created</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label" data-i18n="kpi.cpu">总 CPU 负载</span>
+                        <span id="kpi-cpu" class="kpi-value" style="color:var(--accent);">0.0%</span>
+                        <span class="kpi-sub">docker stats snapshot</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label" data-i18n="kpi.mem">活跃监控任务</span>
+                        <span id="kpi-stats-count" class="kpi-value" style="color:var(--cyan);">0 active</span>
+                        <span class="kpi-sub">Auto-poll</span>
+                    </div>
+                </section>
+
+                <!-- Slow remote connection banner with instant 1-click Cancel to Local! -->
+                <div id="containers-connecting" class="connecting-banner hidden">
+                    <span id="connecting-host-label">正在连接远程节点…</span>
+                    <button id="btn-cancel-connecting" class="btn btn-ghost btn-xs" type="button">取消等待并切回本机</button>
+                </div>
+
+                <div id="containers-error" class="error-banner hidden"></div>
+
+                <div class="filter-bar">
+                    <div class="search-box">
+                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input id="container-search" type="search" placeholder="搜索容器名称、镜像或端口…" data-i18n-placeholder="container.search"/>
+                        <button id="btn-clear-csearch" class="search-clear hidden" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                    <div class="segmented">
+                        <button class="seg-btn active" type="button" data-cstate="all" data-i18n="filter.all">全部</button>
+                        <button class="seg-btn" type="button" data-cstate="running" data-i18n="filter.running">运行中</button>
+                        <button class="seg-btn" type="button" data-cstate="stopped" data-i18n="filter.stopped">已停止</button>
+                    </div>
+                    <div id="containers-batch-bar" class="batch-bar hidden">
+                        <span id="containers-batch-count" class="batch-count">已选 0 个</span>
+                        <button id="btn-clear-cselect" class="btn btn-ghost btn-xs" type="button">取消选择</button>
+                        <button id="btn-batch-remove-containers" class="btn btn-danger btn-xs" type="button">🗑 批量删除</button>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <div id="containers-empty" class="empty-box hidden" data-i18n="empty.containers">当前服务器节点暂无容器。</div>
+                    <div id="containers-table-card" class="table-card">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th class="chk-cell"><input id="chk-containers-all" class="row-chk" type="checkbox" title="全选 / 取消全选当前列表"/></th>
+                                <th data-i18n="th.name">容器 / ID</th>
+                                <th data-i18n="th.image">镜像</th>
+                                <th data-i18n="th.resources">CPU / 内存</th>
+                                <th data-i18n="th.ports">端口映射</th>
+                                <th id="th-container-status" class="th-sortable" title="点击按运行状态排序（运行中优先 / 已停止优先）">
+                                    <span data-i18n="th.status">运行状态</span>
+                                    <span id="sort-icon-cstatus" class="sort-indicator">⇅</span>
+                                </th>
+                                <th data-i18n="th.actions">快捷操作</th>
+                            </tr>
+                            </thead>
+                            <tbody id="container-rows"></tbody>
+                        </table>
+                        <div id="containers-no-match" class="empty-box hidden">没有匹配筛选条件的容器</div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- ========== 2. IMAGES & STORAGE VIEW ========== -->
+            <main id="view-images" class="main-view hidden">
+                <header class="view-header">
+                    <div class="view-title-group">
+                        <h1 data-i18n="images.title">镜像与磁盘空间</h1>
+                        <span id="images-sync-status" class="status-meta"></span>
+                    </div>
+                    <div class="view-actions">
+                        <button id="btn-prune-images" class="btn btn-ghost btn-xs" type="button" title="清理悬空 <none> 镜像与未使用的构建缓存">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                            <span data-i18n="btn.prune">清理悬空与缓存</span>
+                        </button>
+                        <button id="btn-open-quick-pull" class="btn btn-ghost btn-xs" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            <span data-i18n="btn.quickPull">拉取镜像</span>
+                        </button>
+                        <button id="btn-open-hub-search" class="btn btn-primary btn-xs" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <span data-i18n="btn.hubSearch">仓库搜索</span>
+                        </button>
+                        <button id="btn-refresh-images" class="btn btn-ghost btn-xs" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                            <span data-i18n="btn.refresh">刷新</span>
+                        </button>
+                    </div>
+                </header>
+
+                <section class="kpi-strip">
+                    <div class="kpi-card df-card">
+                        <span class="kpi-label">镜像总占用</span>
+                        <span id="df-images-val" class="kpi-value">—</span>
+                        <span id="df-images-sub" class="kpi-sub">Images</span>
+                    </div>
+                    <div class="kpi-card df-card">
+                        <span class="kpi-label">容器读写层</span>
+                        <span id="df-containers-val" class="kpi-value">—</span>
+                        <span id="df-containers-sub" class="kpi-sub">Containers</span>
+                    </div>
+                    <div class="kpi-card df-card">
+                        <span class="kpi-label">本地数据卷</span>
+                        <span id="df-volumes-val" class="kpi-value">—</span>
+                        <span id="df-volumes-sub" class="kpi-sub">Local Volumes</span>
+                    </div>
+                    <div class="kpi-card df-card">
+                        <span class="kpi-label">BuildKit 构建缓存</span>
+                        <span id="df-cache-val" class="kpi-value">—</span>
+                        <span id="df-cache-sub" class="kpi-sub">Build Cache</span>
+                    </div>
+                </section>
+
+                <div id="images-error" class="error-banner hidden"></div>
+
+                <div class="filter-bar">
+                    <div class="search-box">
+                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input id="image-search" type="search" placeholder="搜索本地镜像仓库或标签…" data-i18n-placeholder="image.search"/>
+                        <button id="btn-clear-isearch" class="search-clear hidden" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                    <button id="btn-select-unused-images" class="btn btn-ghost btn-xs" type="button" title="一键勾选当前列表中所有「未使用」的闲置镜像">一键选中未使用</button>
+                    <div id="images-batch-bar" class="batch-bar hidden">
+                        <span id="images-batch-count" class="batch-count">已选 0 个</span>
+                        <button id="btn-clear-iselect" class="btn btn-ghost btn-xs" type="button">取消选择</button>
+                        <button id="btn-batch-remove-images" class="btn btn-danger btn-xs" type="button">🗑 批量删除</button>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <div id="images-empty" class="empty-box hidden" data-i18n="empty.images">当前服务器节点暂无镜像。</div>
+                    <div id="images-table-card" class="table-card">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th class="chk-cell"><input id="chk-images-all" class="row-chk" type="checkbox" title="全选 / 取消全选当前列表"/></th>
+                                <th data-i18n="th.repo">镜像仓库</th>
+                                <th data-i18n="th.tag">标签</th>
+                                <th data-i18n="th.id">镜像 ID</th>
+                                <th data-i18n="th.time">创建时间</th>
+                                <th data-i18n="th.size">体积</th>
+                                <th id="th-image-usage" class="th-sortable" title="点击按使用状态排序（未使用优先 / 运行中优先），方便清理闲置镜像">
+                                    <span>使用状态</span>
+                                    <span id="sort-icon-iusage" class="sort-indicator">⇅</span>
+                                </th>
+                                <th data-i18n="th.actions">快捷操作</th>
+                            </tr>
+                            </thead>
+                            <tbody id="image-rows"></tbody>
+                        </table>
+                        <div id="images-no-match" class="empty-box hidden">没有匹配的本地镜像</div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- ========== 3. BUILD PIPELINES VIEW ========== -->
+            <main id="view-projects" class="main-view hidden">
+                <header class="view-header">
+                    <div class="view-title-group">
+                        <h1 data-i18n="projects.title">构建与发布流水线</h1>
+                        <span class="view-subtitle" data-i18n="projects.subtitle">预构建本机打包、单机/多节点并发构建与无损容器替换</span>
+                    </div>
+                    <div class="view-actions">
+                        <button id="btn-add-project" class="btn btn-primary btn-xs" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span data-i18n="btn.addProject">新建流水线</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div id="projects-empty" class="empty-box hidden" data-i18n="empty.projects">尚未配置构建流水线，点击右上角「新建流水线」开始。</div>
+                <div id="project-cards" class="project-grid"></div>
+            </main>
+
+            <!-- ========== 4. DEDICATED SERVER NODES MANAGER VIEW ========== -->
+            <main id="view-nodes" class="main-view hidden">
+                <header class="view-header">
+                    <div class="view-title-group">
+                        <h1 data-i18n="nodes.title">服务器节点管理</h1>
+                        <span class="view-subtitle" data-i18n="nodes.subtitle">支持星标置顶到顶部快捷栏、批量连通性巡检与 YAML 配置导入导出</span>
+                    </div>
+                    <div class="view-actions">
+                        <span id="nodes-count-meta" class="status-meta"></span>
+                        <button id="btn-ping-all" class="btn btn-ghost btn-xs" type="button" title="并发测试全部服务器节点的连通延迟与 Docker 版本">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                            <span data-i18n="btn.pingAll">一键测速巡检</span>
+                        </button>
+                        <button id="btn-nodes-import" class="btn btn-ghost btn-xs" type="button">
+                            <span data-i18n="btn.import">导入 YAML</span>
+                        </button>
+                        <button id="btn-nodes-export" class="btn btn-ghost btn-xs" type="button">
+                            <span data-i18n="btn.export">导出 YAML</span>
+                        </button>
+                        <button id="btn-nodes-add" class="btn btn-primary btn-xs" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                            <span data-i18n="btn.addNode">添加服务器</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div class="filter-bar">
+                    <div class="search-box">
+                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input id="node-search" type="search" placeholder="搜索服务器名称、主机 IP 或用户名…" data-i18n-placeholder="node.search"/>
+                    </div>
+                    <div class="segmented">
+                        <button class="seg-btn active" type="button" data-nproto="all" data-i18n="filter.all">全部</button>
+                        <button class="seg-btn" type="button" data-nproto="ssh">SSH</button>
+                        <button class="seg-btn" type="button" data-nproto="tcp">TCP 2375</button>
+                    </div>
+                </div>
+
+                <div id="nodes-grid" class="nodes-grid"></div>
+            </main>
+
+            <!-- ========== 5. TYPORA-INSPIRED MARKDOWN STUDIO VIEW ========== -->
+            <main id="view-markdown" class="main-view hidden">
+                <div class="md-toolbar">
+                    <div class="md-toolbar-top">
+                        <div id="md-file-pill" class="md-file-pill">
+                            <span id="md-dirty-dot" class="md-dirty-dot hidden" title="有未保存的修改"></span>
+                            <span id="md-file-name" class="md-file-name">未命名笔记.md</span>
+                        </div>
+                        <span id="md-stats-pill" class="md-stats-pill">0 字 · 0 行</span>
+                    </div>
+                    <div class="md-toolbar-actions">
+                        <div class="md-toolbar-left">
+                            <button id="md-btn-new" class="btn btn-ghost btn-xs" type="button" title="新建空白 Markdown 笔记">新建</button>
+                            <button id="md-btn-open" class="btn btn-ghost btn-xs" type="button" title="打开单个本地 .md 文件">打开 .md</button>
+                            <button id="md-btn-open-folder" class="btn btn-ghost btn-xs" type="button" title="打开本地文件夹并列出其中全部 Markdown 文档">打开文件夹</button>
+                            <button id="md-btn-save" class="btn btn-primary btn-xs" type="button" title="保存当前文件 (Ctrl+S)">保存</button>
+                            <button id="md-btn-save-as" class="btn btn-ghost btn-xs" type="button" title="另存为新 .md 文件">另存为</button>
+                        </div>
+                        <div class="md-toolbar-center">
+                            <div class="segmented">
+                                <button id="md-mode-split" class="seg-btn active" type="button">分栏编辑</button>
+                                <button id="md-mode-edit" class="seg-btn" type="button">纯编辑</button>
+                                <button id="md-mode-read" class="seg-btn" type="button">纯阅读</button>
+                                <button id="md-mode-immersive" class="seg-btn" type="button" title="沉浸式工作区（隐藏干扰栏与壁纸，支持分栏编辑、纯编辑与纯阅读）">沉浸式</button>
+                            </div>
+                            <button id="md-btn-toc" class="btn btn-ghost btn-xs active" type="button" title="显示 / 隐藏左侧标题大纲">大纲</button>
+                            <button id="md-btn-find" class="btn btn-ghost btn-xs" type="button" title="在文档中搜索 (Ctrl+F)">🔍 搜索</button>
+                            <div class="md-trans-group">
+                                <button id="md-btn-translate-doc" class="btn btn-ghost btn-xs" type="button" title="开启虚拟双语译文（追加在段落下方，不修改原文件）">🌐 双语译文 · Google</button>
+                                <label id="md-doc-ai-chip" class="md-doc-ai-chip" title="勾选后文档双语翻译与段落翻译使用全局 AI 精翻；取消则使用 Google 翻译">
+                                    <input id="md-doc-ai-toggle" type="checkbox"/>
+                                    <span>✨ AI</span>
+                                </label>
+                            </div>
+                            <button id="md-btn-export-trans" class="btn btn-ghost btn-xs" type="button" title="按原文档 Markdown 样式转译并生成新文件到当前目录">📄 转译文档</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Floating In-Document Find Bar (Ctrl+F) -->
+                <div id="md-find-bar" class="md-find-bar hidden" role="search" aria-label="文档内搜索">
+                    <span class="md-find-icon" aria-hidden="true">🔍</span>
+                    <input id="md-find-input" class="md-find-input" type="text" placeholder="搜索文档内容… (Enter 下一个)" autocomplete="off"/>
+                    <span id="md-find-count" class="md-find-count mono">0 / 0</span>
+                    <button id="md-find-case" class="md-find-btn" type="button" title="区分大小写">Aa</button>
+                    <button id="md-find-prev" class="md-find-btn" type="button" title="上一个匹配 (Shift+Enter)">↑</button>
+                    <button id="md-find-next" class="md-find-btn" type="button" title="下一个匹配 (Enter)">↓</button>
+                    <button id="md-find-close" class="md-find-btn" type="button" title="关闭搜索 (Esc)">✕</button>
+                </div>
+
+                <div class="md-workspace">
+                    <aside id="md-toc-panel" class="md-toc-panel">
+                        <div class="md-side-tabs">
+                            <button id="md-side-tab-files" class="md-side-tab" type="button">文件 <span id="md-files-count" class="md-side-count">0</span></button>
+                            <button id="md-side-tab-history" class="md-side-tab" type="button">历史 <span id="md-history-count" class="md-side-count">0</span></button>
+                            <button id="md-side-tab-toc" class="md-side-tab active" type="button">大纲</button>
+                        </div>
+                        <div id="md-files-pane" class="md-side-pane hidden">
+                            <div class="md-folder-bar">
+                                <div id="md-path-bar" class="md-path-bar" title="点击上级路径快速跳转，点击右侧编辑图标或双击可手动修改/删除路径">
+                                    <button id="md-btn-parent-folder" class="md-path-icon-btn" type="button" title="返回上一级目录" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+                                    </button>
+                                    <div id="md-path-crumbs" class="md-path-crumbs">
+                                        <span class="md-path-empty">未打开文件夹</span>
+                                    </div>
+                                    <input id="md-path-input" class="md-path-input hidden" type="text" spellcheck="false" placeholder="输入或编辑路径后按 Enter 跳转…"/>
+                                    <button id="md-btn-edit-path" class="md-path-icon-btn" type="button" title="编辑或删除路径直接跳转">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                    </button>
+                                </div>
+                                <div class="md-folder-actions">
+                                    <button id="md-btn-side-new" class="icon-btn icon-btn-sm" type="button" title="新建空白 .md 文档">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                                    </button>
+                                    <button id="md-btn-side-open-file" class="icon-btn icon-btn-sm" type="button" title="打开单个 .md 文件">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                    </button>
+                                    <button id="md-btn-change-folder" class="icon-btn icon-btn-sm" type="button" title="打开 / 切换 Markdown 文件夹">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                                    </button>
+                                    <button id="md-btn-refresh-folder" class="icon-btn icon-btn-sm" type="button" title="重新扫描当前文件夹">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="md-file-filter-wrap">
+                                <input id="md-file-filter" class="md-file-filter" type="search" placeholder="筛选文件名…"/>
+                            </div>
+                            <div id="md-files-list" class="md-toc-list"></div>
+                        </div>
+                        <div id="md-history-pane" class="md-side-pane hidden">
+                            <div class="md-folder-bar" style="border-bottom:1px solid var(--border);padding-bottom:6px;">
+                                <span class="md-folder-name">最近阅读记录</span>
+                                <button id="md-btn-clear-history" class="btn btn-ghost btn-xs" type="button" style="padding:2px 6px;font-size:11px;">清空</button>
+                            </div>
+                            <div id="md-history-list" class="md-toc-list"></div>
+                        </div>
+                        <div id="md-toc-pane" class="md-side-pane">
+                            <div id="md-toc-list" class="md-toc-list"></div>
+                        </div>
+                    </aside>
+
+                    <div id="md-panes" class="md-panes">
+                        <section id="md-editor-pane" class="md-pane">
+                            <div class="md-pane-bar">
+                                <span>MARKDOWN 源码 · 支持快捷键与右键排版</span>
+                                <span style="opacity:0.75;">Ctrl+S 保存 · Ctrl+B 加粗 · Ctrl+I 斜体</span>
+                            </div>
+                            <div id="md-editor-toolbar" class="md-editor-toolbar" role="toolbar" aria-label="Markdown 编辑格式栏">
+                                <button type="button" class="md-fmt-btn" data-md-cmd="h1" title="一级标题 (# )">H1</button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="h2" title="二级标题 (## )">H2</button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="h3" title="三级标题 (### )">H3</button>
+                                <span class="md-fmt-sep"></span>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="bold" title="加粗 (Ctrl+B)"><b>B</b></button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="italic" title="斜体 (Ctrl+I)"><i>I</i></button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="strike" title="删除线"><s>S</s></button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="code" title="行内代码">&lt;/&gt;</button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="mark" title="高亮">🖍</button>
+                                <span class="md-fmt-sep"></span>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="ul" title="无序列表">• 列表</button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="task" title="待办清单">☑ 待办</button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="quote" title="引用块">❝ 引用</button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="codeblock" title="代码块">⌘ 代码块</button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="table" title="插入表格">▦ 表格</button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="link" title="插入链接">🔗 链接</button>
+                                <button type="button" class="md-fmt-btn" data-md-cmd="hr" title="分割线">―</button>
+                                <span class="md-fmt-sep"></span>
+                                <button type="button" id="md-btn-ai-optimize-all" class="md-fmt-btn md-fmt-btn-ai" title="使用全局 AI 优化整篇文档的标题、段落、重点加粗与视觉排版">✨ AI 优化</button>
+                            </div>
+                            <textarea id="md-textarea" class="md-editor-textarea" spellcheck="false" placeholder="在此输入 Markdown 内容，支持 # 标题、列表、代码块、表格与 Mermaid 图表…"></textarea>
+                        </section>
+
+                        <section id="md-preview-pane" class="md-pane">
+                            <div class="md-pane-bar">
+                                <span>实时阅读预览</span>
+                                <span style="opacity:0.75;">支持任务列表直接勾选</span>
+                            </div>
+                            <div id="md-preview-scroll" class="md-preview-scroll">
+                                <article id="md-preview-paper" class="md-paper"></article>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- Bottom-Right Floating Action Orb + Compact Immersive Utility Menu -->
+                <div id="md-immersive-dock" class="md-immersive-dock-zone hidden" role="toolbar" aria-label="沉浸模式快捷控制菜单">
+                    <div class="md-dock-panel-wrap">
+                        <div class="md-dock-panel">
+                            <div class="md-dock-group-lbl">视图模式</div>
+                            <div class="md-dock-grid md-dock-grid-3">
+                                <button id="md-dock-split" class="md-dock-btn" type="button">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+                                    <span>分栏</span>
+                                </button>
+                                <button id="md-dock-edit" class="md-dock-btn" type="button">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                    <span>纯编辑</span>
+                                </button>
+                                <button id="md-dock-read" class="md-dock-btn active" type="button">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                                    <span>纯阅读</span>
+                                </button>
+                            </div>
+
+                            <div class="md-dock-sep"></div>
+                            <div class="md-dock-group-lbl">阅读与编辑辅助</div>
+                            <div class="md-dock-font-row">
+                                <span class="md-dock-font-lbl">正文缩放</span>
+                                <div class="md-dock-font-ctrl">
+                                    <button id="md-dock-font-dec" class="md-dock-font-btn" type="button" title="缩小字号">A-</button>
+                                    <button id="md-dock-font-reset" class="md-dock-font-val" type="button" title="点击恢复默认字号">100%</button>
+                                    <button id="md-dock-font-inc" class="md-dock-font-btn" type="button" title="放大字号">A+</button>
+                                </div>
+                            </div>
+                            <div class="md-dock-grid">
+                                <button id="md-dock-find" class="md-dock-btn" type="button" title="文档内查找 (Ctrl+F)">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <span>文档内搜索</span>
+                                </button>
+                                <button id="md-dock-toggle-side" class="md-dock-btn" type="button" title="显示或隐藏左侧栏">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                                    <span id="md-dock-side-lbl">隐藏侧栏</span>
+                                </button>
+                                <button id="md-dock-scroll-top" class="md-dock-btn" type="button" title="平滑滚动回文档顶部">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                                    <span>回到顶部</span>
+                                </button>
+                                <button id="md-dock-copy-md" class="md-dock-btn" type="button" title="复制整篇 Markdown 源码">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                    <span>复制全文</span>
+                                </button>
+                            </div>
+
+                            <div class="md-dock-sep"></div>
+                            <div class="md-dock-group-lbl">双语与转译</div>
+                            <div class="md-dock-grid md-dock-grid-3">
+                                <button id="md-dock-translate-google" class="md-dock-btn" type="button" title="Google 虚拟双语对照翻译（不改原文件）">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                                    <span>Google</span>
+                                </button>
+                                <button id="md-dock-translate-ai" class="md-dock-btn" type="button" title="AI 虚拟双语对照翻译（不改原文件）">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                                    <span>AI 双语</span>
+                                </button>
+                                <button id="md-dock-export-trans" class="md-dock-btn" type="button" title="转译整篇文档并生成新 .md 文件">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M12 12v6"/></svg>
+                                    <span>转译导出</span>
+                                </button>
+                            </div>
+
+                            <div class="md-dock-sep"></div>
+                            <div class="md-dock-grid md-dock-grid-3">
+                                <button id="md-dock-theme" class="md-dock-btn" type="button">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                                    <span id="md-dock-theme-lbl">切换浅色</span>
+                                </button>
+                                <button id="md-dock-minimize" class="md-dock-btn" type="button" title="暂时挂起回工作区干活，右下角保留恢复胶囊">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                                    <span>最小化</span>
+                                </button>
+                                <button id="md-dock-exit" class="md-dock-btn md-dock-exit" type="button" title="退出沉浸模式 (ESC)">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                    <span>退出沉浸</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="md-fab-orb" class="md-fab-orb" type="button" aria-label="沉浸模式快捷菜单" title="悬停或点击展开沉浸模式快捷菜单">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="14" y2="17"/></svg>
+                    </button>
+                </div>
+            </main>
+
+        </div>
+
+        <!-- ========== DOCKABLE MULTI-TAB TERMINAL & LOG WORKBENCH ========== -->
+        <section id="workbench" class="workbench hidden" aria-label="终端与日志工作台">
+            <div id="wb-resizer" class="wb-resizer"></div>
+
+            <div class="wb-tabbar">
+                <div id="wb-tabs" class="wb-tabs"></div>
+                <div class="wb-controls">
+                    <button id="wb-btn-dock" class="wb-btn" type="button" title="切换底部停靠 / 右侧分屏">◨ 分屏</button>
+                    <button id="wb-btn-minimize" class="wb-btn" type="button" title="收起工作台">⌄ 收起</button>
+                    <button id="wb-btn-close-all" class="wb-btn" type="button" title="关闭全部工作台标签">关闭全部</button>
+                </div>
+            </div>
+
+            <div class="wb-toolbar">
+                <div class="wb-toolbar-left">
+                    <span id="wb-subtitle" class="mono" style="font-size:11px;color:#8c98ad;"></span>
+
+                    <select id="wb-tail-select" class="wb-select hidden" title="日志加载行数">
+                        <option value="100">Tail 100 行</option>
+                        <option value="500" selected>Tail 500 行</option>
+                        <option value="2000">Tail 2000 行</option>
+                        <option value="all">全部日志</option>
+                    </select>
+                    <button id="wb-btn-pause" class="wb-btn hidden" type="button">暂停滚动</button>
+
+                    <select id="wb-shell-select" class="wb-select hidden" title="容器 Shell 类型">
+                        <option value="auto">自动 (bash/ash/sh)</option>
+                        <option value="/bin/bash">/bin/bash</option>
+                        <option value="/bin/sh">/bin/sh</option>
+                    </select>
+                    <button id="wb-btn-reconnect" class="wb-btn hidden" type="button">重连终端</button>
+
+                    <button id="wb-btn-stop" class="wb-btn wb-btn-danger hidden" type="button">■ 停止任务</button>
+                </div>
+
+                <div class="wb-toolbar-right">
+                    <input id="wb-search-input" class="wb-input" type="search" placeholder="搜索终端内容 (Enter)" style="width:155px;"/>
+                    <button id="wb-search-prev" class="wb-btn" type="button" title="上一个匹配">↑</button>
+                    <button id="wb-search-next" class="wb-btn" type="button" title="下一个匹配">↓</button>
+                    <button id="wb-btn-clear" class="wb-btn" type="button" title="清屏">清屏</button>
+                    <button id="wb-btn-copy" class="wb-btn" type="button" title="复制选中或全部内容">复制</button>
+                    <button id="wb-btn-export" class="wb-btn" type="button" title="导出为本地 .log 文件">导出</button>
+                </div>
+            </div>
+
+            <div class="wb-body">
+                <div id="wb-panes" class="wb-term-host" style="flex:1;min-height:0;display:flex;flex-direction:column;"></div>
+
+                <div id="wb-postbuild" class="wb-postbuild hidden">
+                    <div class="wb-postbuild-head" style="gap:8px;flex-wrap:wrap;">
+                        <span id="pb-hint" style="flex:1;min-width:180px;">镜像已构建完成</span>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <select id="pb-target-select" class="wb-select" style="max-width:260px;" title="选择该服务器上要被无损替换的已有服务或容器">
+                                <option value="">正在加载服务器已有服务…</option>
+                            </select>
+                            <button id="pb-btn-replace" class="wb-btn wb-btn-primary" type="button" title="保留所选服务/容器的全部挂载卷、网络、端口与环境变量，仅无损更新镜像">
+                                ↻ 无损替换
+                            </button>
+                        </div>
+                    </div>
+                    <div class="wb-postbuild-grid">
+                        <input id="pb-name" class="wb-input" type="text" placeholder="新服务/容器名 (仅字母数字-_)"/>
+                        <input id="pb-ports" class="wb-input" type="text" placeholder="端口映射 (如 8080:8080, 逗号分隔)"/>
+                        <input id="pb-env" class="wb-input" type="text" placeholder="环境变量 (如 TZ=Asia/Shanghai; 分号分隔)"/>
+                        <button id="pb-btn-run" class="wb-btn" type="button" title="按左侧参数全新启动一个新服务/容器（Swarm 节点自动用 docker service create）">▶ 启动新服务</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- 1. Add / Edit Target Modal -->
+<div id="target-modal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-head">
+            <h2 id="target-modal-title">添加远程服务器节点</h2>
+        </div>
+        <form id="target-form">
+            <div class="modal-body">
+                <label class="field">
+                    <span>节点显示名称</span>
+                    <input id="f-name" type="text" placeholder="例如 prod-node-01" required/>
+                </label>
+                <div class="field-row">
+                    <label class="field">
+                        <span>连接协议</span>
+                        <select id="f-conn">
+                            <option value="ssh">SSH 隧道（容器管理 + 终端 + 流式构建）</option>
+                            <option value="tcp">TCP 直连 2375（Engine API）</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>主机 IP / 域名</span>
+                        <input id="f-host" type="text" placeholder="192.168.1.17" required/>
+                    </label>
+                </div>
+
+                <div id="ssh-fields">
+                    <div class="field-row">
+                        <label class="field">
+                            <span>SSH 端口</span>
+                            <input id="f-port" type="number" value="22"/>
+                        </label>
+                        <label class="field">
+                            <span>登录用户名</span>
+                            <input id="f-user" type="text" placeholder="root"/>
+                        </label>
+                    </div>
+                    <label class="field">
+                        <span>认证方式</span>
+                        <select id="f-auth">
+                            <option value="password">账号密码 / Keyboard-Interactive</option>
+                            <option value="key">SSH 私钥文件</option>
+                        </select>
+                    </label>
+                    <label class="field" id="f-password-field">
+                        <span>SSH 密码</span>
+                        <div class="secret-wrap">
+                            <input id="f-password" type="password" placeholder="输入登录密码"/>
+                            <button id="btn-toggle-secret" class="icon-btn icon-btn-sm secret-eye" type="button" title="显示/隐藏密码">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                    </label>
+                    <label class="field hidden" id="f-keypath-field">
+                        <span>私钥文件路径</span>
+                        <div class="field-inline">
+                            <input id="f-keypath" type="text" placeholder="C:\Users\you\.ssh\id_rsa"/>
+                            <button id="btn-pick-keypath" class="btn btn-ghost btn-xs" type="button">浏览…</button>
+                        </div>
+                    </label>
+                </div>
+
+                <div id="tcp-fields" class="hidden">
+                    <label class="field">
+                        <span>Docker Engine TCP 端口</span>
+                        <input id="f-tcp-port" type="number" value="2375"/>
+                        <span class="field-hint">无需 SSH 账号，直接通过 DOCKER_HOST 连接远程守护进程进行管理与现场构建。</span>
+                    </label>
+                </div>
+
+                <div id="target-form-error" class="error-banner hidden" style="margin:0;"></div>
+            </div>
+            <div class="modal-foot">
+                <button id="btn-test-connection" class="btn btn-ghost" type="button">测试连接</button>
+                <span class="modal-foot-spacer"></span>
+                <button id="btn-cancel-target" class="btn btn-ghost" type="button">取消</button>
+                <button class="btn btn-primary" type="submit">保存节点</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 2. Add / Edit Build Pipeline Modal -->
+<div id="project-modal" class="modal-overlay hidden">
+    <div class="modal modal-lg">
+        <div class="modal-head">
+            <h2 id="project-modal-title">新建构建与发布流水线</h2>
+        </div>
+        <form id="project-form" novalidate>
+            <div class="modal-body">
+                <div class="field-row">
+                    <label class="field">
+                        <span>流水线名称</span>
+                        <input id="p-name" type="text" required/>
+                    </label>
+                    <label class="field">
+                        <span>技术栈类型</span>
+                        <select id="p-kind">
+                            <option value="java">Java (Maven / Jar)</option>
+                            <option value="node">前端 / Node.js</option>
+                            <option value="python">Python</option>
+                            <option value="generic">通用 Dockerfile</option>
+                        </select>
+                    </label>
+                </div>
+
+                <label class="field">
+                    <span>项目本机根目录</span>
+                    <div class="field-inline">
+                        <input id="p-path" type="text" required/>
+                        <button id="btn-pick-project-dir" class="btn btn-ghost btn-xs" type="button">浏览目录…</button>
+                    </div>
+                </label>
+
+                <div class="field-row">
+                    <label class="field">
+                        <span>Dockerfile 相对路径</span>
+                        <input id="p-dockerfile" type="text" value="Dockerfile"/>
+                    </label>
+                    <label class="field">
+                        <span>构建上下文相对路径</span>
+                        <input id="p-context" type="text" value="."/>
+                    </label>
+                </div>
+
+                <div class="field-row">
+                    <label class="field">
+                        <span>产出镜像 Tag</span>
+                        <input id="p-image" type="text" placeholder="my-service:latest" required/>
+                    </label>
+                    <label class="field">
+                        <span>构建前本机打包钩子（可选）</span>
+                        <input id="p-prebuild" type="text" placeholder="如 mvn clean package -DskipTests"/>
+                    </label>
+                </div>
+
+                <div id="java-fields">
+                    <label class="field">
+                        <span>Jar 包产出目录（相对项目根，默认 target）</span>
+                        <div class="field-inline">
+                            <input id="p-jardir" type="text" placeholder="target"/>
+                            <button id="btn-scan-jar" class="btn btn-ghost btn-xs" type="button">扫描最新 Jar</button>
+                        </div>
+                    </label>
+                </div>
+
+                <label class="field">
+                    <span>构建参数 (--build-arg，每行一个 KEY=VALUE)</span>
+                    <textarea id="p-buildargs" class="mono" rows="2"></textarea>
+                </label>
+
+                <div class="field-row" style="align-items:end;">
+                    <label class="field" style="margin-bottom:0;">
+                        <span>匹配目标（容器名 / 服务名 / 镜像 Tag）</span>
+                        <input id="p-bindcontainer" type="text" placeholder="自动跟随产出镜像 Tag，可手动修改"/>
+                    </label>
+                    <label class="checkbox-row" style="margin-bottom:0;height:34px;display:flex;align-items:center;">
+                        <input id="p-autoreplace" type="checkbox"/>
+                        <span>构建成功后自动无损更新 / 启动</span>
+                    </label>
+                </div>
+
+                <div id="project-form-error" class="error-banner hidden" style="margin:12px 0 0;"></div>
+            </div>
+            <div class="modal-foot">
+                <button id="btn-cancel-project" class="btn btn-ghost" type="button">取消</button>
+                <button class="btn btn-primary" type="submit">保存流水线</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 3. Container Detail & Full-Parameter In-Place Recreate Modal -->
+<div id="detail-modal" class="modal-overlay hidden">
+    <div class="modal modal-xl">
+        <div class="modal-head">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <h2 id="detail-title">容器详情</h2>
+                <span id="detail-swarm-badge" class="swarm-badge hidden">Swarm</span>
+            </div>
+            <button id="btn-close-detail" class="icon-btn icon-btn-sm" type="button">✕</button>
+        </div>
+
+        <div class="detail-tabs">
+            <button id="detail-tab-overview" class="detail-tab active" type="button">运行概览 & 快速换镜像</button>
+            <button id="detail-tab-recreate" class="detail-tab" type="button">全参数编辑与原位重建</button>
+        </div>
+
+        <div id="detail-pane-overview" class="modal-body">
+            <div class="detail-grid">
+                <div class="detail-kv"><span class="detail-k">容器 ID</span><span id="detail-id" class="detail-v mono"></span></div>
+                <div class="detail-kv"><span class="detail-k">状态 / 重启次数</span><span id="detail-state" class="detail-v"></span></div>
+                <div class="detail-kv"><span class="detail-k">所属网络</span><span id="detail-networks" class="detail-v mono"></span></div>
+                <div class="detail-kv"><span class="detail-k">创建时间</span><span id="detail-created" class="detail-v mono"></span></div>
+                <div class="detail-kv"><span class="detail-k">最近启动</span><span id="detail-started" class="detail-v mono"></span></div>
+            </div>
+
+            <div class="field-row">
+                <label class="field">
+                    <span>快速更换镜像（完整保留原容器端口/挂载/网络/环境变量）</span>
+                    <div class="field-inline">
+                        <input id="detail-quick-image" class="mono" type="text"/>
+                        <button id="btn-quick-replace-image" class="btn btn-primary btn-xs" type="button">无损换镜像</button>
+                    </div>
+                </label>
+                <label class="field">
+                    <span>重启策略（选择后立即热更新生效）</span>
+                    <select id="detail-quick-policy">
+                        <option value="no">不自动重启 (no)</option>
+                        <option value="always">总是重启 (always)</option>
+                        <option value="unless-stopped">除非手动停止 (unless-stopped)</option>
+                        <option value="on-failure">异常退出时重启 (on-failure)</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="field-row">
+                <div class="field"><span>端口映射</span><pre id="detail-ports-view" class="detail-pre"></pre></div>
+                <div class="field"><span>挂载卷 (宿主机 → 容器)</span><pre id="detail-mounts-view" class="detail-pre"></pre></div>
+            </div>
+            <div class="field"><span>环境变量 (含镜像默认值)</span><pre id="detail-env-view" class="detail-pre"></pre></div>
+            <div class="field" style="margin-bottom:0;"><span>启动命令 (Entrypoint + Cmd)</span><pre id="detail-cmd-view" class="detail-pre"></pre></div>
+        </div>
+
+        <div id="detail-pane-recreate" class="modal-body hidden">
+            <div class="field-row">
+                <label class="field">
+                    <span>容器名称</span>
+                    <input id="rec-name" class="mono" type="text"/>
+                </label>
+                <label class="field">
+                    <span>使用镜像</span>
+                    <input id="rec-image" class="mono" type="text"/>
+                </label>
+            </div>
+            <div class="field-row">
+                <label class="field">
+                    <span>重启策略</span>
+                    <select id="rec-restart">
+                        <option value="no">no</option>
+                        <option value="always">always</option>
+                        <option value="unless-stopped">unless-stopped</option>
+                        <option value="on-failure">on-failure</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>网络模式 (留空为默认 bridge)</span>
+                    <input id="rec-network" class="mono" type="text" placeholder="bridge / host / 自定义网络名"/>
+                </label>
+            </div>
+            <div class="field-row">
+                <label class="field">
+                    <span>端口映射 (-p，每行一条 host:container)</span>
+                    <textarea id="rec-ports" class="mono" rows="4" placeholder="8080:80/tcp"></textarea>
+                </label>
+                <label class="field">
+                    <span>数据卷挂载 (-v，每行一条 src:dest[:ro])</span>
+                    <textarea id="rec-mounts" class="mono" rows="4" placeholder="/data/app:/app/data"></textarea>
+                </label>
+            </div>
+            <label class="field">
+                <span>自定义环境变量 (-e，仅列出用户覆盖项，每行一个 KEY=VALUE)</span>
+                <textarea id="rec-env" class="mono" rows="4" placeholder="TZ=Asia/Shanghai"></textarea>
+            </label>
+            <div style="display:flex;justify-content:flex-end;">
+                <button id="btn-recreate-submit" class="btn btn-primary" type="button">应用参数并重建容器</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. Docker Hub Remote Image Search Modal -->
+<div id="image-search-modal" class="modal-overlay hidden">
+    <div class="modal modal-lg">
+        <div class="modal-head">
+            <h2>搜索 Docker Hub 公共仓库</h2>
+            <button id="btn-close-hub-search" class="icon-btn icon-btn-sm" type="button">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="field-inline">
+                <input id="remote-search-input" type="search" placeholder="输入镜像关键词，如 nginx、redis、postgres、alpine…" style="flex:1;padding:8px 11px;border-radius:6px;border:1px solid var(--border-strong);background:var(--bg-surface-2);color:var(--text);"/>
+                <button id="btn-remote-search" class="btn btn-primary" type="button">搜索</button>
+            </div>
+            <div id="remote-search-results" class="remote-list">
+                <div class="empty-box">输入关键词并回车检索镜像，点击「流式拉取」将在工作台实时展示下载进度</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 5. Quick Pull Custom Image Tag Modal -->
+<div id="quick-pull-modal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-head">
+            <h2>拉取指定镜像</h2>
+        </div>
+        <div class="modal-body">
+            <label class="field" style="margin-bottom:0;">
+                <span>完整镜像地址 / Tag（支持私有 Harbor 或任意仓库地址）</span>
+                <input id="qp-image" class="mono" type="text" placeholder="例如 alpine:3.20 或 harbor.example.com/team/app:v1.2"/>
+            </label>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-cancel-quick-pull" class="btn btn-ghost" type="button">取消</button>
+            <button id="btn-confirm-quick-pull" class="btn btn-primary" type="button">在工作台流式拉取</button>
+        </div>
+    </div>
+</div>
+
+<!-- 6. Run Image as Container Modal -->
+<div id="run-image-modal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-head">
+            <h2>从镜像启动新容器</h2>
+        </div>
+        <div class="modal-body">
+            <div id="run-image-target" class="pill pill-accent" style="margin-bottom:12px;"></div>
+            <label class="field">
+                <span>镜像</span>
+                <input id="ri-image" class="mono" type="text" readonly/>
+            </label>
+            <div class="field-row">
+                <label class="field">
+                    <span>容器名称</span>
+                    <input id="ri-name" class="mono" type="text"/>
+                </label>
+                <label class="field">
+                    <span>重启策略</span>
+                    <select id="ri-restart">
+                        <option value="unless-stopped">unless-stopped</option>
+                        <option value="always">always</option>
+                        <option value="no">no</option>
+                        <option value="on-failure">on-failure</option>
+                    </select>
+                </label>
+            </div>
+            <label class="field">
+                <span>端口映射（逗号分隔，如 8080:80, 8443:443）</span>
+                <input id="ri-ports" class="mono" type="text" placeholder="8080:80"/>
+            </label>
+            <label class="field">
+                <span>挂载卷（逗号分隔，如 /host/data:/data）</span>
+                <input id="ri-mounts" class="mono" type="text" placeholder="可留空"/>
+            </label>
+            <label class="field" style="margin-bottom:0;">
+                <span>环境变量（每行一个 KEY=VALUE）</span>
+                <textarea id="ri-env" class="mono" rows="3" placeholder="TZ=Asia/Shanghai"></textarea>
+            </label>
+            <div id="run-image-error" class="error-banner hidden" style="margin:10px 0 0;"></div>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-cancel-run-image" class="btn btn-ghost" type="button">取消</button>
+            <button id="btn-confirm-run-image" class="btn btn-primary" type="button">立即启动</button>
+        </div>
+    </div>
+</div>
+
+<!-- 7. Cross-Node Registry-Free Image Transfer Modal -->
+<div id="transfer-modal" class="modal-overlay hidden">
+    <div class="modal">
+        <div class="modal-head">
+            <h2>无仓库跨节点镜像直传</h2>
+        </div>
+        <div class="modal-body">
+            <p style="margin:0 0 12px;font-size:12.5px;color:var(--text-muted);">
+                通过内存压缩流 (<code class="mono">docker save | gzip → docker load</code>) 直接将镜像同步到目标机器，全程不落盘、无需经过 Harbor / Docker Hub。
+            </p>
+            <div class="field">
+                <span>待传输镜像</span>
+                <div id="xfer-image-name" class="pill pill-accent"></div>
+            </div>
+            <div class="field">
+                <span>源服务器节点</span>
+                <div id="xfer-source-name" class="pill"></div>
+            </div>
+            <label class="field" style="margin-bottom:0;">
+                <span>接收目标服务器节点</span>
+                <select id="xfer-dest-select"></select>
+            </label>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-cancel-transfer" class="btn btn-ghost" type="button">取消</button>
+            <button id="btn-confirm-transfer" class="btn btn-primary" type="button">开始流式直传</button>
+        </div>
+    </div>
+</div>
+
+<!-- 8. Three-Tab Comprehensive Preferences Center -->
+<div id="settings-modal" class="modal-overlay hidden">
+    <div class="modal modal-xl">
+        <div class="modal-head">
+            <h2 data-i18n="settings.title">偏好设置</h2>
+            <button id="btn-close-settings" class="icon-btn icon-btn-sm" type="button">✕</button>
+        </div>
+        <div class="settings-layout">
+            <nav class="settings-nav">
+                <div class="settings-search-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input id="settings-search" class="settings-search-input" type="search" placeholder="搜索设置…"/>
+                </div>
+                <button id="settings-nav-general" class="nav-item active" type="button">
+                    <span data-i18n="settings.general">通用与连接</span>
+                </button>
+                <button id="settings-nav-terminal" class="nav-item" type="button">
+                    <span data-i18n="settings.terminal">终端与日志</span>
+                </button>
+                <button id="settings-nav-appearance" class="nav-item" type="button">
+                    <span data-i18n="settings.appearance">主题与壁纸</span>
+                </button>
+                <button id="settings-nav-paths" class="nav-item" type="button">
+                    <span data-i18n="settings.paths">路径设置</span>
+                </button>
+                <button id="settings-nav-ai" class="nav-item" type="button">
+                    <span data-i18n="settings.ai">AI 设置</span>
+                </button>
+            </nav>
+            <div class="settings-pane">
+                <div id="settings-search-empty" class="settings-search-empty hidden">未找到匹配的设置项，换个关键词试试</div>
+
+                <!-- Pane 1: General & Connection -->
+                <div id="settings-pane-general" data-pane-label="通用与连接">
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">界面语言</div>
+                            <div class="settings-row-desc">切换界面文案显示语言</div>
+                        </div>
+                        <select id="setting-language" style="min-width:170px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="system">跟随系统</option>
+                            <option value="zh">简体中文</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">列表排版密度</div>
+                            <div class="settings-row-desc">容器与镜像较多时可开启紧凑模式展示更多行</div>
+                        </div>
+                        <select id="setting-density" style="min-width:170px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="standard">标准舒适</option>
+                            <option value="compact">高密度紧凑</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">主窗口关闭行为</div>
+                            <div class="settings-row-desc">点击 OmniBench 主启动台关闭按钮时，隐藏到右下角托盘或彻底退出所有窗口</div>
+                        </div>
+                        <select id="setting-launcher-close" style="min-width:170px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="ask">每次关闭时询问</option>
+                            <option value="tray">最小化到右下角托盘</option>
+                            <option value="quit">彻底退出整个应用</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">自动刷新轮询间隔</div>
+                            <div class="settings-row-desc">移动热点或节点较多时，可调大间隔或改为仅手动刷新</div>
+                        </div>
+                        <select id="setting-poll" style="min-width:170px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="3">每 3 秒</option>
+                            <option value="5" selected>每 5 秒（默认）</option>
+                            <option value="10">每 10 秒</option>
+                            <option value="30">每 30 秒</option>
+                            <option value="0">关闭自动轮询（仅手动）</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">SSH / 远程连接超时</div>
+                            <div class="settings-row-desc">在外无法访问内网服务器时，建议设为 3 秒快速失败</div>
+                        </div>
+                        <select id="setting-timeout" style="min-width:170px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="3">3 秒（快速跳过离线机器）</option>
+                            <option value="5" selected>5 秒（默认）</option>
+                            <option value="8">8 秒</option>
+                            <option value="15">15 秒（高延迟公网）</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">默认采集容器 CPU / 内存监控</div>
+                            <div class="settings-row-desc">关闭后轮询仅执行轻量 docker ps，减轻低配服务器负载</div>
+                        </div>
+                        <input id="setting-autostats" type="checkbox" checked style="width:17px;height:17px;accent-color:var(--accent);"/>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">重置偏好设置</div>
+                            <div class="settings-row-desc">将所有主题、轮询与路径偏好恢复为初始默认（不会删除服务器节点与流水线）</div>
+                        </div>
+                        <button id="btn-reset-settings" class="btn btn-ghost btn-xs" type="button">恢复默认设置</button>
+                    </div>
+                </div>
+
+                <!-- Pane 2: Terminal & Logs -->
+                <div id="settings-pane-terminal" class="hidden" data-pane-label="终端与日志">
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">工作台默认停靠方向</div>
+                            <div class="settings-row-desc">多标签终端与日志面板停靠在底部或右侧分屏</div>
+                        </div>
+                        <select id="setting-dock" style="min-width:170px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="bottom">底部停靠 (Bottom)</option>
+                            <option value="right">右侧分屏 (Right Split)</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">终端字体大小 (<span id="term-fontsize-val" class="mono">13px</span>)</div>
+                            <div class="settings-row-desc">拖动后立即对所有已打开的终端与日志面板生效</div>
+                        </div>
+                        <input id="setting-term-fontsize" type="range" min="11" max="18" value="13" style="width:170px;accent-color:var(--accent);"/>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">默认日志加载行数 (--tail)</div>
+                            <div class="settings-row-desc">新打开容器实时日志时默认读取的历史行数</div>
+                        </div>
+                        <select id="setting-log-tail" style="min-width:170px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="100">100 行</option>
+                            <option value="500" selected>500 行（默认）</option>
+                            <option value="2000">2000 行</option>
+                            <option value="all">全部历史日志</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">容器终端默认 Shell</div>
+                            <div class="settings-row-desc">自动模式会依次探测 bash → ash → sh</div>
+                        </div>
+                        <select id="setting-default-shell" style="min-width:170px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="auto" selected>自动探测 (bash / ash / sh)</option>
+                            <option value="/bin/bash">/bin/bash</option>
+                            <option value="/bin/sh">/bin/sh</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Pane 3: Theme & Smart Crystal Wallpaper -->
+                <div id="settings-pane-appearance" class="hidden" data-pane-label="主题与壁纸">
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">色彩主题</div>
+                            <div class="settings-row-desc">在曜石暗夜、极昼石板或跟随系统间切换</div>
+                        </div>
+                        <select id="setting-theme" style="min-width:185px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="system">跟随系统</option>
+                            <option value="dark">曜石深色 (Obsidian Dark)</option>
+                            <option value="light">极昼浅色 (Slate Light)</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">自定义背景壁纸</div>
+                            <div id="bg-meta-hint" class="settings-row-desc">默认采用「清透无磨砂」水晶面板，清晰保留背景人物五官细节</div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+                            <div id="bg-preview" class="bg-preview"></div>
+                            <button id="btn-settings-random-bg" class="btn btn-ghost btn-xs" type="button" title="按下方随机图源获取新壁纸并预览">🎲 随机换图</button>
+                            <button id="btn-pick-bg" class="btn btn-primary btn-xs" type="button">上传图片</button>
+                            <button id="btn-clear-bg" class="btn btn-ghost btn-xs" type="button">清除</button>
+                        </div>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">随机壁纸图源</div>
+                            <div class="settings-row-desc">点击顶部「🎲 换壁纸」时的图片来源（本地壁纸目录请在「路径设置」中管理）</div>
+                        </div>
+                        <select id="setting-wp-source" style="min-width:195px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="cn_acg">国内高速二次元 (免代理直连)</option>
+                            <option value="wallhaven">Wallhaven 高清动漫 (SFW 1080p+)</option>
+                            <option value="local_dir">本地壁纸文件夹随机轮播</option>
+                            <option value="custom">自定义随机图 API URL</option>
+                        </select>
+                    </div>
+                    <div id="row-wp-custom-url" class="settings-row hidden">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">自定义随机图 URL</div>
+                            <div class="settings-row-desc">支持直接返回图片或返回含图片链接的 JSON 接口</div>
+                        </div>
+                        <input id="setting-wp-custom-url" type="text" placeholder="https://example.com/random-anime" style="width:270px;flex-shrink:0;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;"/>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">一键风格预设</div>
+                            <div class="settings-row-desc">想要看清人物五官建议选「清透立绘」或「极致全透」（零毛玻璃模糊）</div>
+                        </div>
+                        <div style="display:flex;gap:6px;flex-shrink:0;">
+                            <button id="preset-crystal" class="btn btn-primary btn-xs" type="button">🌸 清透立绘</button>
+                            <button id="preset-ultra" class="btn btn-ghost btn-xs" type="button">✨ 极致全透</button>
+                            <button id="preset-frost" class="btn btn-ghost btn-xs" type="button">🧊 轻柔毛玻璃</button>
+                        </div>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">壁纸清晰浓度 (<span id="val-bg-opacity" class="mono">90%</span>)</div>
+                            <div class="settings-row-desc">向右拉满 = 壁纸 100% 鲜亮原色显示</div>
+                        </div>
+                        <input id="setting-bg-opacity" type="range" min="10" max="100" value="90" style="width:170px;accent-color:var(--accent);"/>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">界面面板通透度 (<span id="val-panel-trans" class="mono">78%</span>)</div>
+                            <div class="settings-row-desc">向右拉满 = 表格与卡片越透明（清晰透出后面的人物脸部，文字自动加清晰描边）</div>
+                        </div>
+                        <input id="setting-panel-trans" type="range" min="10" max="96" value="78" style="width:170px;accent-color:var(--accent);"/>
+                    </div>
+                    <div class="settings-row" style="align-items:flex-start;">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">2D 画面焦点与缩放取景 (<span id="val-bg-focal" class="mono">X 50% · Y 32%</span>)</div>
+                            <div class="settings-row-desc">在右侧取景框内任意点击或拖动圆点，自由上下左右移动壁纸构图；配合下方缩放可放大局部人物特写</div>
+                            <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
+                                <span style="font-size:11.5px;color:var(--text-secondary);white-space:nowrap;">缩放 <span id="val-bg-zoom" class="mono">100%</span></span>
+                                <input id="setting-bg-zoom" type="range" min="100" max="180" value="100" style="width:130px;accent-color:var(--accent);"/>
+                                <button id="btn-reset-focal" class="btn btn-ghost btn-xs" type="button">重置居中</button>
+                            </div>
+                        </div>
+                        <div id="bg-focal-pad" class="bg-focal-pad" title="点击或拖动十字焦点，自由调整壁纸上下左右构图">
+                            <div class="bg-focal-grid"></div>
+                            <div id="bg-focal-dot" class="bg-focal-dot" style="left:50%;top:32%;"></div>
+                        </div>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">壁纸构图方式</div>
+                            <div class="settings-row-desc">「铺满窗口」无边距；「完整立绘 + 氛围底边」可看全整张图不裁剪</div>
+                        </div>
+                        <select id="setting-bg-fit" style="min-width:185px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="cover" selected>铺满窗口 (配合上方焦点微调)</option>
+                            <option value="contain-blur">完整显示全图 + 同源高斯氛围边</option>
+                            <option value="auto">智能自动 (竖图完整 / 横图铺满)</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">面板磨砂模糊度 (<span id="val-panel-blur" class="mono">0px 无磨砂</span>)</div>
+                            <div class="settings-row-desc">默认 0px 完全不模糊背景人物；向右拖动才会开启毛玻璃雾化</div>
+                        </div>
+                        <input id="setting-panel-blur" type="range" min="0" max="16" value="0" style="width:170px;accent-color:var(--accent);"/>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">壁纸自身景深模糊 (<span id="val-bg-blur" class="mono">0px</span>)</div>
+                            <div class="settings-row-desc">需要背景虚化时可微调，看人物立绘建议保持 0px</div>
+                        </div>
+                        <input id="setting-bg-blur" type="range" min="0" max="24" value="0" style="width:170px;accent-color:var(--accent);"/>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">壁纸透出范围</div>
+                            <div class="settings-row-desc">整个应用窗口 / 仅右侧主工作区</div>
+                        </div>
+                        <select id="setting-bg-scope" style="min-width:185px;padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);">
+                            <option value="full">整个应用窗口</option>
+                            <option value="right">仅右侧主工作区</option>
+                        </select>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">文字明暗护眼微调</div>
+                            <div class="settings-row-desc">极端纯白/纯黑壁纸下微调衬底对比度</div>
+                        </div>
+                        <input id="setting-smart-contrast" type="checkbox" checked style="width:17px;height:17px;accent-color:var(--accent);"/>
+                    </div>
+                </div>
+
+                <!-- Pane 4: Centralized Path Settings -->
+                <div id="settings-pane-paths" class="hidden" data-pane-label="路径设置">
+                    <div class="settings-row" style="align-items:flex-start;">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">统一数据与缓存根目录</div>
+                            <div class="settings-row-desc">选定一个非 C 盘目录（如 D:\omnibench-data），一键自动生成下方全部仓库、缓存与壁纸子目录；各项仍可单独修改</div>
+                            <div style="margin-top:8px;">
+                                <button id="btn-apply-storage-root" class="btn btn-primary btn-xs" type="button">⚡ 按根目录一键填充下方全部路径</button>
+                            </div>
+                        </div>
+                        <div class="field-inline" style="width:290px;flex-shrink:0;">
+                            <input id="setting-storage-root" type="text" placeholder="例如 D:\omnibench-data" style="padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;"/>
+                            <button id="btn-pick-storage-root" class="btn btn-ghost btn-xs" type="button">浏览…</button>
+                            <button id="btn-open-storage-root" class="btn btn-ghost btn-xs" type="button">打开</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">Maven 本地仓库 (-Dmaven.repo.local)</div>
+                            <div class="settings-row-desc">执行 mvn 预构建时自动注入，避免依赖默认下载到 C 盘 .m2（留空则沿用本机默认）</div>
+                        </div>
+                        <div class="field-inline" style="width:290px;flex-shrink:0;">
+                            <input id="setting-maven-repo" type="text" placeholder="留空沿用本机 Maven 默认仓库" style="padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;"/>
+                            <button id="btn-pick-maven-repo" class="btn btn-ghost btn-xs" type="button">浏览…</button>
+                            <button id="btn-open-maven-repo" class="btn btn-ghost btn-xs" type="button">打开</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">Maven settings.xml（可选）</div>
+                            <div class="settings-row-desc">指定公司私服或镜像源配置文件，构建时自动附加 -s 参数</div>
+                        </div>
+                        <div class="field-inline" style="width:290px;flex-shrink:0;">
+                            <input id="setting-maven-settings" type="text" placeholder="例如 D:\develop\maven\conf\settings.xml" style="padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;"/>
+                            <button id="btn-pick-maven-settings" class="btn btn-ghost btn-xs" type="button">选文件…</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">Node / npm 根目录</div>
+                            <div id="node-subpaths-hint" class="settings-row-desc">填一个根目录，构建时自动派生并注入 cache\（缓存）+ global\（全局包/pnpm）两个子目录</div>
+                        </div>
+                        <div class="field-inline" style="width:290px;flex-shrink:0;">
+                            <input id="setting-node-root" type="text" placeholder="例如 D:\omnibench-data\node" style="padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;"/>
+                            <button id="btn-pick-node-root" class="btn btn-ghost btn-xs" type="button">浏览…</button>
+                            <button id="btn-open-node-root" class="btn btn-ghost btn-xs" type="button">打开</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">Python / pip 根目录</div>
+                            <div id="python-subpaths-hint" class="settings-row-desc">填一个根目录，构建时自动派生并注入 cache\（pip/uv 缓存）+ packages\（依赖包）两个子目录</div>
+                        </div>
+                        <div class="field-inline" style="width:290px;flex-shrink:0;">
+                            <input id="setting-python-root" type="text" placeholder="例如 D:\omnibench-data\python" style="padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;"/>
+                            <button id="btn-pick-python-root" class="btn btn-ghost btn-xs" type="button">浏览…</button>
+                            <button id="btn-open-python-root" class="btn btn-ghost btn-xs" type="button">打开</button>
+                        </div>
+                    </div>
+
+                    <div id="row-wp-local-dir" class="settings-row">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">本地壁纸图库文件夹</div>
+                            <div class="settings-row-desc">点击「保存到本地图库」的壁纸存在这里；随机壁纸选择本地目录时也会读取这里</div>
+                        </div>
+                        <div class="field-inline" style="width:290px;flex-shrink:0;">
+                            <input id="setting-wp-local-dir" type="text" placeholder="默认保存在配置目录 wallpapers…" style="padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;"/>
+                            <button id="btn-pick-wp-dir" class="btn btn-ghost btn-xs" type="button">浏览…</button>
+                            <button id="btn-open-wp-dir" class="btn btn-ghost btn-xs" type="button">打开</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">日志默认导出目录</div>
+                            <div class="settings-row-desc">终端/容器日志点击「导出 .log」时的默认保存位置</div>
+                        </div>
+                        <div class="field-inline" style="width:290px;flex-shrink:0;">
+                            <input id="setting-log-export-dir" type="text" placeholder="例如 D:\omnibench-data\logs" style="padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;"/>
+                            <button id="btn-pick-log-export-dir" class="btn btn-ghost btn-xs" type="button">浏览…</button>
+                            <button id="btn-open-log-export-dir" class="btn btn-ghost btn-xs" type="button">打开</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div style="min-width:0;flex:1;">
+                            <div class="settings-row-title">应用数据与配置存储目录</div>
+                            <div class="settings-row-desc">存放节点 (targets.json)、流水线 (projects.json)、设置 (settings.json)、阅读历史与虚拟翻译缓存 (md_translations.json)</div>
+                        </div>
+                        <div class="field-inline" style="width:290px;flex-shrink:0;">
+                            <input id="setting-app-data-dir" type="text" placeholder="例如 D:\omnibench-data\data" style="padding:6px 9px;border-radius:6px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;"/>
+                            <button id="btn-pick-config-dir" class="btn btn-ghost btn-xs" type="button">浏览…</button>
+                            <button id="btn-open-config-dir" class="btn btn-ghost btn-xs" type="button">打开</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pane 5: Global AI Settings (React + shadcn/ui Combobox + Motion) -->
+                <div id="settings-pane-ai" class="hidden" data-pane-label="AI 设置"></div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 9. Random Wallpaper Preview & Regret Modal -->
+<div id="wallpaper-preview-modal" class="modal-overlay wp-live-backdrop hidden">
+    <div id="wp-preview-dialog" class="modal modal-lg">
+        <div id="wp-preview-head" class="modal-head wp-draggable-head" title="按住此处可拖动窗口位置">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <h2>🎲 随机壁纸预览</h2>
+                <span id="wp-preview-source" class="wp-preview-badge">国内高速二次元</span>
+                <span id="wp-preview-res" class="status-meta mono"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <button id="btn-wp-mini" class="btn btn-ghost btn-xs" type="button" title="收起为底部悬浮条，无遮挡查看完整上屏效果">⊟ 收起看全屏</button>
+                <button id="btn-close-wp-preview" class="icon-btn icon-btn-sm" type="button" title="取消本次预览并恢复原图 (ESC)">✕</button>
+            </div>
+        </div>
+        <div id="wp-preview-body" class="modal-body">
+            <div class="wp-preview-stage">
+                <img id="wp-preview-img" class="wp-preview-img hidden" alt="随机壁纸预览"/>
+                <div id="wp-preview-loader" class="wp-preview-loader hidden">
+                    <div class="wp-spinner"></div>
+                    <span id="wp-preview-loader-text">正在获取高清动漫壁纸…</span>
+                </div>
+            </div>
+            <div id="wp-preview-error" class="error-banner hidden" style="margin:10px 0 0;"></div>
+            <div class="wp-preview-bar">
+                <div class="wp-preview-meta">
+                    <label class="checkbox-row" style="margin:0;font-weight:500;">
+                        <input id="wp-live-preview" type="checkbox" checked/>
+                        <span>实时上屏试看（关闭弹窗自动恢复原图）</span>
+                    </label>
+                </div>
+                <select id="wp-quick-source" style="padding:5px 9px;border-radius:8px;background:var(--bg-surface-2);color:var(--text);border:1px solid var(--border-strong);font-size:12px;">
+                    <option value="cn_acg">国内高速二次元</option>
+                    <option value="wallhaven">Wallhaven 动漫 (SFW)</option>
+                    <option value="local_dir">本地壁纸文件夹</option>
+                    <option value="custom">自定义 URL</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-wp-prev" class="btn btn-ghost" type="button" disabled>← 上一张</button>
+            <button id="btn-wp-next" class="btn btn-ghost" type="button">🎲 换下一张</button>
+            <button id="btn-wp-revert" class="btn btn-ghost hidden" type="button" title="已替换后后悔了？点此立即恢复上一次保存的旧壁纸">↩ 恢复旧壁纸</button>
+            <button id="btn-wp-clear" class="btn btn-ghost" type="button" title="清除当前壁纸，恢复纯净浅色/深色背景">🗑 清除壁纸</button>
+            <span class="modal-foot-spacer"></span>
+            <button id="btn-wp-save" class="btn btn-ghost" type="button" disabled title="收藏这张壁纸到本地壁纸图库文件夹，方便以后轮播">💾 保存到本地图库</button>
+            <button id="btn-wp-apply" class="btn btn-primary" type="button" disabled>✔ 替换为这张</button>
+        </div>
+    </div>
+</div>
+
+<!-- 10. Markdown Export / Transpile Document Modal -->
+<div id="md-export-trans-modal" class="modal-overlay hidden" style="z-index:240;">
+    <div class="modal modal-sm" style="max-width:460px;">
+        <div class="modal-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <h2>📄 转译并生成 Markdown 文档</h2>
+            <button id="btn-md-exp-minimize" class="btn btn-ghost btn-xs hidden" type="button" title="缩小到右下角后台运行，不打断继续阅读其他文档">⊟ 后台运行</button>
+        </div>
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+            <p style="margin:0;font-size:12px;color:var(--text-secondary);line-height:1.55;">
+                保留原文档的标题层级、列表、表格、引用与代码块/Mermaid 样式，在当前目录生成新的译文 `.md` 文件并自动加入左侧目录列表。
+            </p>
+            <div class="field-row">
+                <label class="field">
+                    <span>目标语言</span>
+                    <select id="md-exp-lang" class="settings-select">
+                        <option value="zh-CN">简体中文 (zh-CN)</option>
+                        <option value="en">English (en)</option>
+                        <option value="ja">日本語 (ja)</option>
+                        <option value="ko">한국어 (ko)</option>
+                        <option value="de">Deutsch (de)</option>
+                        <option value="fr">Français (fr)</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>翻译引擎</span>
+                    <select id="md-exp-engine" class="settings-select">
+                        <option value="google">Google 翻译（高速）</option>
+                        <option value="ai">✨ AI 精翻（保留术语）</option>
+                    </select>
+                </label>
+            </div>
+            <div id="md-exp-ai-row" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;background:var(--bg-surface-2);border:1px solid var(--border);">
+                <div style="min-width:0;display:flex;align-items:center;gap:6px;font-size:12px;">
+                    <span style="color:var(--text-muted);flex-shrink:0;">AI 模型：</span>
+                    <span id="md-exp-ai-model-name" class="mono" style="font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">未选择</span>
+                </div>
+                <button id="btn-md-exp-pick-ai" class="btn btn-ghost btn-xs" type="button" style="flex-shrink:0;">✨ 切换 / 测试模型</button>
+            </div>
+            <label class="field">
+                <span>生成文件名（保存在当前文档同目录）</span>
+                <input id="md-exp-filename" type="text" placeholder="doc.en.md"/>
+            </label>
+            <div id="md-exp-dir-hint" class="status-meta mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">保存目录：—</div>
+            <div id="md-exp-progress-box" class="hidden" style="display:flex;flex-direction:column;gap:6px;padding:9px 11px;border-radius:10px;background:var(--bg-surface-2);border:1px solid var(--border);">
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+                    <span id="md-exp-progress-label" style="font-weight:600;color:var(--text);">正在转译…</span>
+                    <span id="md-exp-progress-pct" class="mono" style="font-weight:700;color:var(--accent);">0%</span>
+                </div>
+                <div style="width:100%;height:7px;border-radius:999px;background:var(--bg-hover);overflow:hidden;">
+                    <div id="md-exp-progress-bar" style="width:0%;height:100%;border-radius:999px;background:var(--accent);transition:width 0.14s ease;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-md-exp-cancel" class="btn btn-ghost" type="button">取消</button>
+            <button id="btn-md-exp-start" class="btn btn-primary" type="button">开始转译并生成</button>
+        </div>
+    </div>
+</div>
+
+<!-- 10. Directory Migration & Live Progress Modal -->
+<div id="migrate-modal" class="modal-overlay hidden" style="z-index:240;">
+    <div class="modal modal-md" style="max-width:540px;">
+        <div class="modal-head">
+            <h2>📦 检测到路径变更，是否迁移现有数据？</h2>
+        </div>
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+            <p style="margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.55;">
+                以下目录路径已变更且旧目录中存在数据。勾选需要安全复制迁移的目录（原文件会保留作为备份，避免数据丢失）：
+            </p>
+            <div id="migrate-list" style="display:flex;flex-direction:column;gap:7px;max-height:240px;overflow-y:auto;"></div>
+            <div id="migrate-progress-box" class="hidden" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;background:var(--bg-surface-2);border:1px solid var(--border);">
+                <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+                    <span id="migrate-progress-label" style="font-weight:600;color:var(--text);">正在迁移…</span>
+                    <span id="migrate-progress-pct" class="mono" style="font-weight:700;color:var(--accent);">0%</span>
+                </div>
+                <div style="width:100%;height:7px;border-radius:999px;background:var(--bg-hover);overflow:hidden;">
+                    <div id="migrate-progress-bar" style="width:0%;height:100%;border-radius:999px;background:var(--accent);transition:width 0.12s ease;"></div>
+                </div>
+                <div id="migrate-progress-detail" class="status-meta mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-migrate-cancel" class="btn btn-ghost" type="button">取消</button>
+            <button id="btn-migrate-skip" class="btn btn-ghost" type="button">仅切换路径（不迁移）</button>
+            <button id="btn-migrate-start" class="btn btn-primary" type="button">开始迁移并切换</button>
+        </div>
+    </div>
+</div>
+
+<!-- 10. Confirm Dialog -->
+<div id="confirm-modal" class="modal-overlay hidden">
+    <div class="modal modal-sm">
+        <div class="modal-head">
+            <h2 id="confirm-title">确认操作</h2>
+        </div>
+        <div class="modal-body">
+            <p id="confirm-body" style="margin:0;color:var(--text-secondary);line-height:1.55;"></p>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-confirm-cancel" class="btn btn-ghost" type="button">取消</button>
+            <button id="btn-confirm-ok" class="btn btn-danger" type="button">确认</button>
+        </div>
+    </div>
+</div>
+
+<!-- Typora-style Right-Click Context Menu for Markdown Editor -->
+<div id="md-ctx-menu" class="md-ctx-menu hidden" role="menu">
+    <button id="md-ctx-ai-optimize" class="md-ctx-item md-ctx-ai-item" type="button" data-md-cmd="ai-optimize-sel">
+        <span id="md-ctx-ai-optimize-lbl">✨ AI 优化选中内容</span>
+        <span class="md-ctx-kbd">全局 AI</span>
+    </button>
+    <div class="md-ctx-sep"></div>
+    <div class="md-ctx-label">标题层级</div>
+    <div class="md-ctx-row">
+        <button class="md-ctx-pill" type="button" data-md-cmd="h1">H1</button>
+        <button class="md-ctx-pill" type="button" data-md-cmd="h2">H2</button>
+        <button class="md-ctx-pill" type="button" data-md-cmd="h3">H3</button>
+        <button class="md-ctx-pill" type="button" data-md-cmd="h4">H4</button>
+    </div>
+    <div class="md-ctx-label">字体与样式</div>
+    <div class="md-ctx-row">
+        <button class="md-ctx-pill" type="button" data-md-cmd="bold" title="加粗 (Ctrl+B)"><b>B</b></button>
+        <button class="md-ctx-pill" type="button" data-md-cmd="italic" title="斜体 (Ctrl+I)"><i>I</i></button>
+        <button class="md-ctx-pill" type="button" data-md-cmd="underline" title="下划线"><u>U</u></button>
+        <button class="md-ctx-pill" type="button" data-md-cmd="strike" title="删除线"><s>S</s></button>
+        <button class="md-ctx-pill" type="button" data-md-cmd="code" title="行内代码">&lt;/&gt;</button>
+    </div>
+    <div class="md-ctx-row">
+        <button class="md-ctx-pill" type="button" data-md-cmd="fontsize" data-md-val="18px">大号字</button>
+        <button class="md-ctx-pill" type="button" data-md-cmd="fontsize" data-md-val="13px">小号字</button>
+        <button class="md-ctx-pill" type="button" data-md-cmd="mark">🖍 高亮</button>
+    </div>
+    <div class="md-ctx-label">文字颜色</div>
+    <div class="md-ctx-colors">
+        <button class="md-color-dot" type="button" data-md-cmd="color" data-md-val="#ef4444" style="background:#ef4444;" title="珊瑚红"></button>
+        <button class="md-color-dot" type="button" data-md-cmd="color" data-md-val="#f59e0b" style="background:#f59e0b;" title="琥珀橙"></button>
+        <button class="md-color-dot" type="button" data-md-cmd="color" data-md-val="#3b82f6" style="background:#3b82f6;" title="科技蓝"></button>
+        <button class="md-color-dot" type="button" data-md-cmd="color" data-md-val="#10b981" style="background:#10b981;" title="翡翠绿"></button>
+        <button class="md-color-dot" type="button" data-md-cmd="color" data-md-val="#8b5cf6" style="background:#8b5cf6;" title="丁香紫"></button>
+        <button class="md-color-dot" type="button" data-md-cmd="color" data-md-val="#ec4899" style="background:#ec4899;" title="樱花粉"></button>
+        <button class="md-color-dot" type="button" data-md-cmd="color" data-md-val="#64748b" style="background:#64748b;" title="柔和灰"></button>
+    </div>
+    <div class="md-ctx-sep"></div>
+    <button class="md-ctx-item" type="button" data-md-cmd="quote"><span>❝ 插入引用块</span><span class="md-ctx-kbd">&gt;</span></button>
+    <button class="md-ctx-item" type="button" data-md-cmd="ul"><span>• 无序列表</span><span class="md-ctx-kbd">-</span></button>
+    <button class="md-ctx-item" type="button" data-md-cmd="task"><span>☑ 任务待办清单</span><span class="md-ctx-kbd">- [ ]</span></button>
+    <button class="md-ctx-item" type="button" data-md-cmd="codeblock"><span>⌘ 插入代码块</span><span class="md-ctx-kbd">```</span></button>
+    <button class="md-ctx-item" type="button" data-md-cmd="table"><span>▦ 插入 3×3 表格</span><span class="md-ctx-kbd">| |</span></button>
+    <button class="md-ctx-item" type="button" data-md-cmd="link"><span>🔗 插入超链接</span><span class="md-ctx-kbd">[]( )</span></button>
+    <button class="md-ctx-item" type="button" data-md-cmd="hr"><span>― 插入分割线</span><span class="md-ctx-kbd">---</span></button>
+</div>
+
+<!-- Custom Right-Click Context Menu for Markdown Sidebar Files -->
+<div id="md-file-ctx-menu" class="md-ctx-menu hidden" role="menu" style="min-width:196px;">
+    <div id="md-file-ctx-title" class="md-ctx-label" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">文件操作</div>
+    <button id="md-file-ctx-open-dir" class="md-ctx-item hidden" type="button"><span>📂 进入此文件夹</span></button>
+    <button id="md-file-ctx-transpile" class="md-ctx-item" type="button"><span>📄 转译此文档</span></button>
+    <button id="md-file-ctx-rename" class="md-ctx-item" type="button"><span>✏ 重命名</span></button>
+    <button id="md-file-ctx-reveal" class="md-ctx-item" type="button"><span>📂 在资源管理器中显示</span></button>
+    <button id="md-file-ctx-copypath" class="md-ctx-item" type="button"><span>📋 复制路径</span></button>
+    <div id="md-file-ctx-del-sep" class="md-ctx-sep"></div>
+    <button id="md-file-ctx-delete" class="md-ctx-item" type="button" style="color:var(--red);"><span>🗑 删除文件</span></button>
+</div>
+
+<!-- Save New Markdown File Modal (Current Dir vs Choose Dir) -->
+<div id="md-new-save-modal" class="modal-overlay hidden" style="z-index:246;">
+    <div class="modal modal-sm" style="max-width:440px;">
+        <div class="modal-head">
+            <h2>💾 保存新建文档</h2>
+        </div>
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+            <label class="field" style="margin-bottom:0;">
+                <span>文件名（自动补全 .md）</span>
+                <input id="md-new-save-name" type="text" placeholder="notes.md"/>
+            </label>
+            <div class="status-meta" style="font-size:11.5px;display:flex;align-items:center;gap:6px;min-width:0;">
+                <span style="flex-shrink:0;">当前目录：</span>
+                <span id="md-new-save-dir" class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</span>
+            </div>
+        </div>
+        <div class="modal-foot" style="justify-content:space-between;">
+            <button id="btn-md-new-save-cancel" class="btn btn-ghost" type="button">取消</button>
+            <div style="display:flex;gap:8px;">
+                <button id="btn-md-new-save-pick" class="btn btn-ghost" type="button">选择目录保存…</button>
+                <button id="btn-md-new-save-cur" class="btn btn-primary" type="button">保存到当前目录</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Rename Markdown File Modal -->
+<div id="md-rename-modal" class="modal-overlay hidden" style="z-index:245;">
+    <div class="modal modal-sm" style="max-width:420px;">
+        <div class="modal-head">
+            <h2>✏ 重命名 Markdown 文件</h2>
+        </div>
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
+            <label class="field" style="margin-bottom:0;">
+                <span>新文件名（含扩展名）</span>
+                <input id="md-rename-input" type="text" placeholder="example.md"/>
+            </label>
+            <div id="md-rename-dir-hint" class="status-meta mono" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-md-rename-cancel" class="btn btn-ghost" type="button">取消</button>
+            <button id="btn-md-rename-ok" class="btn btn-primary" type="button">确认重命名</button>
+        </div>
+    </div>
+</div>
+
+<!-- Custom Right-Click Context Menu for Markdown Reading Pane -->
+<div id="md-read-ctx-menu" class="md-ctx-menu hidden" role="menu" style="min-width:196px;">
+    <div id="md-read-ctx-preview" class="md-ctx-label" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">选中操作</div>
+    <button id="md-read-ctx-translate" class="md-ctx-item" type="button"><span>🌐 翻译选中内容</span><span class="md-ctx-kbd">译</span></button>
+    <button id="md-read-ctx-trans-block" class="md-ctx-item" type="button"><span>📌 虚拟翻译当前段落</span></button>
+    <div class="md-ctx-sep"></div>
+    <button id="md-read-ctx-copy" class="md-ctx-item" type="button"><span>📋 复制选中文本</span><span class="md-ctx-kbd">Ctrl+C</span></button>
+    <button id="md-read-ctx-find" class="md-ctx-item" type="button"><span>🔍 在文档中搜索</span><span class="md-ctx-kbd">Ctrl+F</span></button>
+</div>
+
+<!-- Youdao-style Floating Selection Translation Card -->
+<div id="md-sel-trans-card" class="md-sel-trans-card hidden" role="dialog" aria-label="划词翻译">
+    <div class="md-sel-trans-head">
+        <div class="md-sel-trans-title">
+            <span>🌐 划词翻译</span>
+            <span id="md-sel-trans-engine" class="md-sel-trans-badge">Google 翻译</span>
+        </div>
+        <div class="md-sel-trans-head-actions">
+            <label class="md-sel-ai-chip" title="切换使用全局 AI 精翻">
+                <input id="md-sel-trans-ai" type="checkbox"/>
+                <span>✨ AI</span>
+            </label>
+            <button id="md-sel-trans-close" class="md-find-btn" type="button" title="关闭 (Esc)">✕</button>
+        </div>
+    </div>
+    <div id="md-sel-trans-src" class="md-sel-trans-src"></div>
+    <div id="md-sel-trans-body" class="md-sel-trans-body">正在翻译…</div>
+    <div class="md-sel-trans-foot">
+        <span id="md-sel-trans-meta" class="status-meta mono"></span>
+        <div style="display:flex;align-items:center;gap:6px;">
+            <button id="md-sel-trans-pin" class="btn btn-ghost btn-xs" type="button" title="将此译文虚拟追加到当前段落下方（不修改原文件）">📌 追加到下方</button>
+            <button id="md-sel-trans-copy" class="btn btn-primary btn-xs" type="button">复制译文</button>
+        </div>
+    </div>
+</div>
+
+<!-- Custom Right-Click Context Menu for Sidebar Quick Server Nodes -->
+<div id="node-ctx-menu" class="md-ctx-menu hidden" role="menu" style="min-width:176px;">
+    <div id="node-ctx-title" class="md-ctx-label">服务器操作</div>
+    <button id="node-ctx-disconnect" class="md-ctx-item" type="button"><span>🔌 断开连接</span></button>
+    <button id="node-ctx-edit" class="md-ctx-item" type="button"><span>✏ 编辑节点</span></button>
+    <button id="node-ctx-pin" class="md-ctx-item" type="button"><span>★ 置顶到顶部栏</span></button>
+    <button id="node-ctx-ping" class="md-ctx-item" type="button"><span>⚡ 测试连通性</span></button>
+    <div id="node-ctx-sep" class="md-ctx-sep"></div>
+    <button id="node-ctx-delete" class="md-ctx-item" type="button" style="color:var(--red);"><span>🗑 移除节点</span></button>
+</div>
+
+<!-- Mermaid Fullscreen Zoom & Pan Lightbox -->
+<div id="mermaid-lightbox" class="mermaid-lightbox hidden" role="dialog" aria-label="Mermaid 图表全屏查看器">
+    <div class="mermaid-lb-bar">
+        <span class="mermaid-lb-title">Mermaid 图表查看器 · 滚轮缩放 / 拖动平移 / 双击复位</span>
+        <div class="mermaid-lb-controls">
+            <button id="mmd-lb-zoom-out" class="btn btn-ghost btn-xs" type="button" title="缩小">−</button>
+            <span id="mmd-lb-zoom-val" class="mono" style="font-size:12px;min-width:44px;text-align:center;">100%</span>
+            <button id="mmd-lb-zoom-in" class="btn btn-ghost btn-xs" type="button" title="放大">+</button>
+            <button id="mmd-lb-reset" class="btn btn-ghost btn-xs" type="button" title="复位大小与居中">复位 100%</button>
+            <button id="mmd-lb-close" class="btn btn-primary btn-xs" type="button" title="关闭查看器 (ESC)">✕ 关闭</button>
+        </div>
+    </div>
+    <div id="mermaid-lb-viewport" class="mermaid-lb-viewport">
+        <div id="mermaid-lb-stage" class="mermaid-lb-stage"></div>
+    </div>
+</div>
+
+<!-- Floating Bottom-Right Background Transpile Pill (Running -> Completed with 🎉) -->
+<div id="md-transpile-pill" class="md-transpile-pill hidden" role="status" aria-live="polite">
+    <div class="md-tp-main">
+        <span id="md-tp-icon" class="md-tp-icon">⏳</span>
+        <div class="md-tp-text">
+            <div id="md-tp-title" class="md-tp-title">正在后台转译…</div>
+            <div id="md-tp-sub" class="md-tp-sub mono">0%</div>
+        </div>
+        <div class="md-tp-actions">
+            <button id="md-tp-restore" class="btn btn-ghost btn-xs" type="button" title="展开转译进度弹窗">展开</button>
+            <button id="md-tp-open" class="btn btn-primary btn-xs hidden" type="button">立即打开</button>
+            <button id="md-tp-close" class="md-find-btn hidden" type="button" title="关闭提醒">✕</button>
+        </div>
+    </div>
+    <div class="md-tp-track">
+        <div id="md-tp-bar" class="md-tp-bar" style="width:0%;"></div>
+    </div>
+</div>
+
+<!-- Floating Bottom-Right Resume Pill when Deploy Workbench is minimized -->
+<div id="wb-minimized-pill" class="wb-minimized-pill hidden" role="region" aria-label="恢复部署工作台">
+    <button id="wb-pill-restore" class="wb-pill-restore" type="button" title="点击展开恢复工作台原貌">
+        <span id="wb-pill-dot" class="wb-tab-dot running"></span>
+        <span id="wb-pill-title" class="wb-pill-title">部署工作台</span>
+        <span id="wb-pill-count" class="wb-pill-count hidden"></span>
+        <span class="wb-pill-badge">⌃ 展开</span>
+    </button>
+    <button id="wb-pill-close" class="wb-pill-close" type="button" title="关闭全部工作台标签">✕</button>
+</div>
+
+<!-- Floating Resume Pill when Immersive Markdown Reading is minimized -->
+<div id="md-immersive-pill" class="md-immersive-pill hidden" role="region" aria-label="恢复沉浸式阅读">
+    <button id="md-pill-restore" class="md-pill-restore" type="button" title="点击立刻恢复沉浸式阅读">
+        <span>📖</span>
+        <span id="md-pill-name" class="md-pill-name">未命名笔记.md</span>
+        <span class="md-pill-badge">⌃ 恢复沉浸</span>
+    </button>
+    <button id="md-pill-close" class="md-pill-close" type="button" title="关闭沉浸阅读挂起">✕</button>
+</div>
+
+<input id="bg-file-input" type="file" accept="image/*" class="hidden"/>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

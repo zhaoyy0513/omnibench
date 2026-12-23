@@ -1,0 +1,301 @@
+// ============================================================================
+// OmniBench — Per-Window Lazy Code-Split Entry Point (React + Tailwind + Motion)
+// ============================================================================
+
+import "./styles/tailwind.css";
+import "./styles/tokens.css";
+import "./styles/layout.css";
+import "./styles/components.css";
+import "./styles/markdown.css";
+import "./styles/launcher.css";
+import "./styles/translator.css";
+
+import { WindowService } from "../bindings/omnibench/services";
+import { restoreTargetSnapshot, state, type ViewName } from "./state";
+import { byId } from "./utils";
+import { closeConfirm, initConfirmDialog } from "./ui/toast-confirm";
+import {
+    closeSettingsModal,
+    closeWallpaperPreviewModal,
+    exitPeekWallpaper,
+    initSettingsModal,
+    loadSettings,
+    openAISettingsPane,
+    openRandomWallpaperModal,
+    openSettingsAt,
+    setSettingsCallbacks,
+    togglePeekWallpaper,
+} from "./views/settings-modal";
+
+let pollTimer: ReturnType<typeof setInterval> | undefined;
+
+// Native desktop polish: suppress raw browser right-click menu on empty chrome
+// while preserving native copy/paste inside inputs/textareas and custom menus.
+function wireNativeDesktopFeel() {
+    document.addEventListener("contextmenu", (e) => {
+        if (e.defaultPrevented) return;
+        const target = e.target as HTMLElement | null;
+        if (!target) return;
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable) return;
+        if (target.closest(".xterm, #md-preview-paper, .tr-md-preview")) return;
+        e.preventDefault();
+    });
+}
+
+function wireCommonEscape(extraClosers: Array<() => boolean>) {
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        for (const fn of extraClosers) {
+            if (fn()) return;
+        }
+        if (exitPeekWallpaper()) return;
+        const modals: Array<[string, () => void]> = [
+            ["confirm-modal", closeConfirm],
+            ["wallpaper-preview-modal", closeWallpaperPreviewModal],
+            ["settings-modal", closeSettingsModal],
+        ];
+        for (const [id, closer] of modals) {
+            const el = document.getElementById(id);
+            if (el && !el.classList.contains("hidden")) {
+                closer();
+                return;
+            }
+        }
+    });
+}
+
+async function boot() {
+    const toolMode = new URLSearchParams(window.location.search).get("tool") || "launcher";
+    document.body.dataset.tool = toolMode;
+
+    wireNativeDesktopFeel();
+    initConfirmDialog();
+    initSettingsModal();
+
+    // 1. Launcher Hub Window (React + Tailwind + Motion — zero xterm / zero mermaid!)
+    if (toolMode === "launcher") {
+        wireCommonEscape([]);
+        const host = byId("launcher-shell");
+        host.classList.remove("hidden");
+        const { mountLauncherApp } = await import("./react/mount");
+        mountLauncherApp(host, {
+            onOpenSettings: () => openSettingsAt("general"),
+            onOpenWallpaper: openRandomWallpaperModal,
+            onTogglePeek: togglePeekWallpaper,
+        });
+        await loadSettings();
+        return;
+    }
+
+    // 2. Standalone Translator Window (React + Tailwind + Motion — zero xterm / zero mermaid!)
+    if (toolMode === "translator") {
+        wireCommonEscape([]);
+        const host = byId("translator-shell");
+        host.classList.remove("hidden");
+        const { mountTranslatorApp } = await import("./react/mount");
+        mountTranslatorApp(host, {
+            onOpenAISettings: openAISettingsPane,
+            onOpenWallpaper: openRandomWallpaperModal,
+        });
+        await loadSettings();
+        return;
+    }
+
+    // 3. Standalone Markdown Studio Window (Lazy loads only Markdown + Mermaid)
+    if (toolMode === "markdown") {
+        document.body.classList.add("tool-standalone-markdown");
+        const md = await import("./views/markdown-view");
+        wireCommonEscape([
+            () => md.closeMermaidLightbox(),
+            () => md.closeMarkdownOverlays(),
+            () => md.exitMarkdownImmersive(),
+        ]);
+
+        md.initMarkdownView();
+        md.setMarkdownCallbacks({
+            onMinimizeImmersive: () => {
+                md.exitMarkdownImmersive();
+                void WindowService.FocusLauncher();
+            },
+            onRestoreImmersive: () => {
+                state.activeView = "markdown";
+                md.onEnterMarkdownView();
+            },
+        });
+
+        byId("view-containers").classList.add("hidden");
+        byId("global-context-bar").classList.add("hidden");
+        byId("view-markdown").classList.remove("hidden");
+        state.activeView = "markdown";
+        md.onEnterMarkdownView();
+        byId("app-shell").classList.remove("hidden");
+        await loadSettings();
+        return;
+    }
+
+    // 4. Standalone Deploy Window (Lazy loads xterm + Docker views — zero mermaid!)
+    const [
+        ,
+        workbench,
+        sidebar,
+        containersView,
+        imagesView,
+        projectsView,
+    ] = await Promise.all([
+        import("@xterm/xterm/css/xterm.css"),
+        import("./ui/workbench"),
+        import("./views/sidebar"),
+        import("./views/containers-view"),
+        import("./views/images-view"),
+        import("./views/projects-view"),
+    ]);
+
+    const resetPollTimer = () => {
+        if (pollTimer) {
+            clearInterval(pollTimer);
+            pollTimer = undefined;
+        }
+        if (state.pollDisabled || state.pollIntervalSec <= 0) return;
+        const ms = Math.max(2000, state.pollIntervalSec * 1000);
+        pollTimer = setInterval(() => {
+            if (state.activeView === "containers") {
+                void containersView.refreshContainers({ silent: true });
+            }
+        }, ms);
+    };
+
+    const switchView = (view: ViewName) => {
+        state.activeView = view;
+        const views: Array<{ name: ViewName; navId: string; paneId: string }> = [
+            { name: "containers", navId: "nav-containers", paneId: "view-containers" },
+            { name: "images", navId: "nav-images", paneId: "view-images" },
+            { name: "projects", navId: "nav-projects", paneId: "view-projects" },
+            { name: "nodes", navId: "nav-nodes", paneId: "view-nodes" },
+        ];
+        for (const v of views) {
+            const active = v.name === view;
+            document.getElementById(v.navId)?.classList.toggle("active", active);
+            byId(v.paneId).classList.toggle("hidden", !active);
+        }
+        byId("global-context-bar").classList.toggle(
+            "hidden",
+            view !== "containers" && view !== "images",
+        );
+
+        if (view === "containers") {
+            void containersView.refreshContainers({
+                silent: state.containers.length > 0,
+                usedCache: state.containers.length > 0,
+            });
+        } else if (view === "images") {
+            void imagesView.refreshImages({
+                silent: state.images.length > 0,
+                usedCache: state.images.length > 0,
+            });
+        } else if (view === "projects") {
+            projectsView.renderProjects();
+        } else if (view === "nodes") {
+            sidebar.renderAllTargetSurfaces();
+        }
+    };
+
+    const handleTargetChanged = async (newTargetId: string) => {
+        const hadCache = restoreTargetSnapshot(newTargetId);
+        containersView.renderContainers();
+        imagesView.renderImagesAndStorage();
+        projectsView.renderProjects();
+        sidebar.renderAllTargetSurfaces();
+
+        if (state.activeView === "images") {
+            await Promise.all([
+                imagesView.refreshImages({ usedCache: hadCache }),
+                containersView.refreshContainers({ silent: true, usedCache: hadCache }),
+            ]);
+        } else {
+            await containersView.refreshContainers({ usedCache: hadCache });
+            void imagesView.refreshImages({ silent: true, usedCache: hadCache });
+        }
+    };
+
+    wireCommonEscape([
+        () => {
+            if (!byId("switcher-popover").classList.contains("hidden")) {
+                sidebar.closeSwitcherPopover();
+                return true;
+            }
+            const deployModals: Array<[string, () => void]> = [
+                ["run-image-modal", imagesView.closeRunImageModal],
+                ["transfer-modal", imagesView.closeTransferModal],
+                ["quick-pull-modal", imagesView.closeQuickPullModal],
+                ["image-search-modal", imagesView.closeImageSearchModal],
+                ["detail-modal", containersView.closeDetailModal],
+                ["target-modal", sidebar.closeTargetModal],
+                ["project-modal", projectsView.closeProjectModal],
+            ];
+            for (const [id, closer] of deployModals) {
+                if (!byId(id).classList.contains("hidden")) {
+                    closer();
+                    return true;
+                }
+            }
+            return false;
+        },
+    ]);
+
+    byId("app-shell").classList.remove("hidden");
+    workbench.initWorkbench();
+    sidebar.initSidebar();
+    containersView.initContainersView();
+    imagesView.initImagesView();
+    projectsView.initProjectsView();
+
+    sidebar.setSidebarCallbacks({
+        onTargetChanged: handleTargetChanged,
+        onViewSwitched: switchView,
+    });
+
+    workbench.setWorkbenchCallbacks({
+        onContainersChanged: async () => {
+            switchView("containers");
+            await containersView.refreshContainers();
+        },
+    });
+
+    imagesView.setImagesCallbacks({
+        onContainerStarted: async () => {
+            switchView("containers");
+            await containersView.refreshContainers();
+        },
+    });
+
+    setSettingsCallbacks({
+        onLanguageChanged: () => {
+            sidebar.renderAllTargetSurfaces();
+            containersView.renderContainers();
+            imagesView.renderImages();
+            projectsView.renderProjects();
+        },
+        onPollIntervalChanged: resetPollTimer,
+        onTermFontSizeChanged: workbench.updateWorkbenchFontSize,
+        onStatsChanged: containersView.syncStatsButtonAppearance,
+    });
+
+    await loadSettings();
+    await Promise.all([sidebar.loadTargets(), projectsView.loadProjects()]);
+    projectsView.renderProjects();
+    sidebar.renderAllTargetSurfaces();
+
+    await Promise.all([
+        containersView.refreshContainers(),
+        imagesView.refreshImages({ silent: true }),
+    ]);
+
+    resetPollTimer();
+}
+
+window.addEventListener("beforeunload", () => {
+    if (pollTimer) clearInterval(pollTimer);
+});
+
+void boot();

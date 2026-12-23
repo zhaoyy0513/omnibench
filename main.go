@@ -1,0 +1,112 @@
+package main
+
+import (
+	"embed"
+	"log"
+
+	"omnibench/internal/project"
+	"omnibench/internal/settings"
+	"omnibench/internal/target"
+	"omnibench/services"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+//go:embed frontend/public/brand-avatar.png
+var appIcon []byte
+
+func main() {
+	targetStore, err := target.NewStore()
+	if err != nil {
+		log.Fatal(err)
+	}
+	projectStore, err := project.NewStore()
+	if err != nil {
+		log.Fatal(err)
+	}
+	settingsStore, err := settings.NewStore()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	targetService := services.NewTargetService(targetStore)
+	dockerService := services.NewDockerService(targetStore)
+	terminalService := services.NewTerminalService(targetStore)
+	projectService := services.NewProjectService(projectStore)
+	buildService := services.NewBuildService(projectStore, targetStore, settingsStore)
+	settingsService := services.NewSettingsService(settingsStore)
+	settingsService.SetRelocateHandler(func(newDir string) {
+		settingsStore.Relocate(newDir)
+		targetStore.Relocate(newDir)
+		projectStore.Relocate(newDir)
+	})
+	translateService := services.NewTranslateService(settingsStore)
+	windowService := services.NewWindowService(settingsStore)
+
+	app := application.New(application.Options{
+		Name:        "OmniBench",
+		Description: "All-in-One Productivity Workspace · Deploy / Markdown / Translator",
+		Icon:        appIcon,
+		Services: []application.Service{
+			application.NewService(targetService),
+			application.NewService(dockerService),
+			application.NewService(terminalService),
+			application.NewService(projectService),
+			application.NewService(buildService),
+			application.NewService(settingsService),
+			application.NewService(translateService),
+			application.NewService(windowService),
+		},
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+	})
+
+	mainWin := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "omnibench-launcher",
+		Title:            "OmniBench",
+		Width:            960,
+		Height:           640,
+		BackgroundColour: application.NewRGB(13, 15, 20),
+		URL:              "/?tool=launcher",
+	})
+	windowService.RegisterMain(mainWin)
+
+	// Windows System Tray so the launcher hub can hide out of the taskbar while
+	// independent tool windows (Deploy / Markdown / Translator) keep running.
+	tray := app.SystemTray.New()
+	tray.SetIcon(appIcon)
+	tray.SetTooltip("OmniBench · All-in-One Productivity Workspace")
+	trayMenu := app.NewMenu()
+	trayMenu.Add("打开 OmniBench 主窗口").OnClick(func(_ *application.Context) {
+		windowService.FocusLauncher()
+	})
+	trayMenu.AddSeparator()
+	trayMenu.Add("容器与部署 (Deploy)").OnClick(func(_ *application.Context) {
+		_ = windowService.OpenTool("deploy")
+	})
+	trayMenu.Add("Markdown 文档工作台").OnClick(func(_ *application.Context) {
+		_ = windowService.OpenTool("markdown")
+	})
+	trayMenu.Add("技术翻译器").OnClick(func(_ *application.Context) {
+		_ = windowService.OpenTool("translator")
+	})
+	trayMenu.AddSeparator()
+	trayMenu.Add("彻底退出 OmniBench").OnClick(func(_ *application.Context) {
+		windowService.QuitApp(false)
+	})
+	tray.SetMenu(trayMenu)
+	tray.OnClick(func() {
+		windowService.FocusLauncher()
+	})
+	tray.OnDoubleClick(func() {
+		windowService.FocusLauncher()
+	})
+
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

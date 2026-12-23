@@ -1,0 +1,261 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"omnibench/internal/settings"
+	"omnibench/internal/translate"
+)
+
+const polishSystemPrompt = `你是一位资深软件工程师兼专业技术翻译与排版专家。请将用户输入精准、地道地翻译为目标语言，并在单次输出中顺手做好清爽的 Markdown 技术排版：
+1. 用 **加粗** 突出每条的核心结论、小标题或关键判断（如 **1. Root cause:**）。
+2. 所有代码标识符、类名、方法名、变量名、文件名、行号、Commit Hash、命令行、类型名（如 ` + "`HashMap`" + `、` + "`TestController.java:99`" + `、` + "`5c6811fa`" + `）统一用反引号 ` + "`...`" + ` 包裹且严禁翻译标识符本身。
+3. 原文中的直接引用或原话可用 *斜体* 区分，保持原有编号与段落结构。
+4. 只输出排版后的译文本身，不要加任何开场白、解释或外层代码块围栏。`
+
+const mdDocSystemPrompt = `你是一位资深软件工程师兼专业技术文档翻译专家。请将输入的 Markdown 章节精准、流畅地翻译为目标语言，并严格遵守以下格式规范：
+1. 完整保留所有 Markdown 语法结构：标题（# / ## / ###）、无序/有序/任务列表（- / 1. / - [ ]）、引用块（>）、表格竖线（|）与分隔行、加粗（**）、斜体（*）、行内代码（反引号）和超链接 URL。
+2. 所有形如 [[ET_CODE_0]]、[[ET_CODE_1]] 的占位符必须原样保留在原位置，绝不能修改、删除或翻译。
+3. 保留代码标识符、类名、变量名、命令行、文件路径与专业技术术语。
+4. 只输出翻译后的 Markdown 正文本身，严禁在外层包裹 ` + "```markdown" + ` 代码块或添加任何解释。`
+
+// TranslateService exposes Google Translate and multi-protocol AI translation
+// (OpenAI Chat Completions, OpenAI Responses, Anthropic Messages) backed by
+// the shared global AI settings.
+type TranslateService struct {
+	settings     *settings.Store
+	mu           sync.Mutex
+	activeCancel context.CancelFunc
+	activeSeq    uint64
+}
+
+func NewTranslateService(store *settings.Store) *TranslateService {
+	return &TranslateService{settings: store}
+}
+
+func (s *TranslateService) registerActiveCancel(cancel context.CancelFunc) uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.activeCancel != nil {
+		s.activeCancel()
+	}
+	s.activeSeq++
+	s.activeCancel = cancel
+	return s.activeSeq
+}
+
+func (s *TranslateService) clearActiveCancel(seq uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.activeSeq == seq {
+		s.activeCancel = nil
+	}
+}
+
+// CancelTranslate aborts any currently running translation request immediately.
+func (s *TranslateService) CancelTranslate() {
+	s.mu.Lock()
+	cancel := s.activeCancel
+	s.activeCancel = nil
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func (s *TranslateService) Translate(text, sourceLang, targetLang string, useAI bool) (translate.Result, error) {
+	mode := "google"
+	if useAI {
+		mode = "ai"
+	}
+	return s.TranslateWithMode(text, sourceLang, targetLang, mode)
+}
+
+// TranslateWithMode translates text using:
+//   - "google": built-in Google Translate with MyMemory fallback
+//   - "ai": stateless AI precision translation
+//   - "ai_polish": single-pass stateless AI translation + Markdown technical formatting
+func (s *TranslateService) TranslateWithMode(text, sourceLang, targetLang, mode string) (translate.Result, error) {
+	if mode == "" || mode == "google" {
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		seq := s.registerActiveCancel(cancel)
+		defer func() {
+			s.clearActiveCancel(seq)
+			cancel()
+		}()
+		return translate.Google(ctx, text, sourceLang, targetLang)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	seq := s.registerActiveCancel(cancel)
+	defer func() {
+		s.clearActiveCancel(seq)
+		cancel()
+	}()
+
+	cfg, err := s.settings.Get()
+	if err != nil {
+		return translate.Result{}, err
+	}
+	model := strings.TrimSpace(cfg.TranslateAIModel)
+	if model == "" {
+		model = strings.TrimSpace(cfg.AIModel)
+	}
+	sysPrompt := cfg.TranslateSystemPrompt
+	if mode == "ai_polish" {
+		sysPrompt = polishSystemPrompt
+	} else if mode == "md_doc" {
+		sysPrompt = mdDocSystemPrompt
+	}
+	return translate.TranslateAI(ctx, translate.AIConfig{
+		Protocol:     cfg.AIProtocol,
+		BaseURL:      cfg.AIBaseURL,
+		APIKey:       cfg.AIAPIKey,
+		Model:        model,
+		SystemPrompt: sysPrompt,
+	}, text, sourceLang, targetLang)
+}
+
+// TranslateBatch translates multiple snippets in one stateless batch when AI is
+// enabled (cutting LLM round-trips ~6x), or sequentially for standard engines.
+func (s *TranslateService) TranslateBatch(texts []string, sourceLang, targetLang string, useAI bool) ([]string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	defer cancel()
+
+	if !useAI {
+		out := make([]string, len(texts))
+		for i, t := range texts {
+			r, err := translate.Google(ctx, t, sourceLang, targetLang)
+			if err != nil {
+				return nil, err
+			}
+			out[i] = r.Text
+		}
+		return out, nil
+	}
+
+	cfg, err := s.settings.Get()
+	if err != nil {
+		return nil, err
+	}
+	model := strings.TrimSpace(cfg.TranslateAIModel)
+	if model == "" {
+		model = strings.TrimSpace(cfg.AIModel)
+	}
+	return translate.TranslateAIBatch(ctx, translate.AIConfig{
+		Protocol:     cfg.AIProtocol,
+		BaseURL:      cfg.AIBaseURL,
+		APIKey:       cfg.AIAPIKey,
+		Model:        model,
+		SystemPrompt: cfg.TranslateSystemPrompt,
+	}, texts, sourceLang, targetLang)
+}
+
+const mdOptimizeFullPrompt = `你是一位精通 Markdown 视觉排版与技术文档美化的专家。请对用户提供的整篇 Markdown 文档进行结构与视觉格式优化，使其在渲染后层次分明、重点突出、易于阅读：
+1. **保持原意与语言**：严禁翻译、删减或篡改原有事实、数据、链接、代码块或 Mermaid 图表内容。
+2. **标题与段落层级**：合理整理标题层级（# / ## / ### / ####），拆分过长段落，适当使用无序列表、有序列表、任务清单（- [ ]）、引用块（>）或表格让结构更清爽。
+3. **重点与样式美化**：
+   - 关键结论、核心概念用 **加粗** 突出；
+   - 特别重要的提示或警示可适度使用 <mark>高亮</mark> 或少量安全行内样式（仅限 <span style="color:#...;">、<span style="font-size:...;">），避免过度花哨；
+   - 代码标识符、命令、路径、配置项统一用行内代码反引号包裹。
+4. **纯正输出**：只输出优化后的完整 Markdown 源码本身，严禁在最外层包裹 ` + "```markdown" + ` 代码块，也不要输出任何解释或开场白。`
+
+const mdOptimizeSelectionPrompt = `你是一位精通 Markdown 视觉排版与技术文档美化的专家。请仅对用户选中的这段 Markdown 局部内容进行格式与可读性美化：
+1. **保持原意与上下文兼容**：严禁翻译或改变原意，不要无故添加多余的大标题或破坏原有缩进/列表上下文，确保优化后的片段能直接替换回原文档。
+2. **精准排版优化**：
+   - 梳理语句与段落层次，必要时整理为清晰的列表、引用块（>）或紧凑表格；
+   - 关键术语与结论用 **加粗** 突出，代码标识符/命令/路径用反引号包裹；
+   - 必要时可适度使用 <mark>高亮</mark> 或安全行内样式（<span style="color:...;"> / <span style="font-size:...;">）增强视觉重点。
+3. **纯正输出**：只输出优化后的 Markdown 片段本身，严禁包裹外层 ` + "```markdown" + ` 代码块或添加任何解释说明。`
+
+func stripOuterMarkdownFence(s string) string {
+	trimmed := strings.TrimSpace(s)
+	if !strings.HasPrefix(trimmed, "```") {
+		return trimmed
+	}
+	firstNL := strings.Index(trimmed, "\n")
+	if firstNL < 0 {
+		return trimmed
+	}
+	header := strings.ToLower(strings.TrimSpace(trimmed[3:firstNL]))
+	if header != "" && header != "markdown" && header != "md" {
+		return trimmed
+	}
+	if !strings.HasSuffix(trimmed, "```") {
+		return trimmed
+	}
+	inner := trimmed[firstNL+1 : len(trimmed)-3]
+	return strings.TrimSpace(inner)
+}
+
+// OptimizeMarkdown beautifies and formats either a full Markdown document
+// (scope="full") or a selected fragment (scope="selection") using the global AI.
+func (s *TranslateService) OptimizeMarkdown(text, scope string) (translate.Result, error) {
+	if strings.TrimSpace(text) == "" {
+		return translate.Result{}, fmt.Errorf("没有可优化的 Markdown 内容")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	defer cancel()
+
+	cfg, err := s.settings.Get()
+	if err != nil {
+		return translate.Result{}, err
+	}
+	model := strings.TrimSpace(cfg.AIModel)
+	if model == "" {
+		model = strings.TrimSpace(cfg.TranslateAIModel)
+	}
+	sysPrompt := mdOptimizeFullPrompt
+	userMsg := "请优化以下整篇 Markdown 文档的格式与视觉排版：\n\n" + text
+	if strings.EqualFold(strings.TrimSpace(scope), "selection") {
+		sysPrompt = mdOptimizeSelectionPrompt
+		userMsg = "请优化以下选中的 Markdown 内容：\n\n" + text
+	}
+
+	res, err := translate.CompleteAI(ctx, translate.AIConfig{
+		Protocol:     cfg.AIProtocol,
+		BaseURL:      cfg.AIBaseURL,
+		APIKey:       cfg.AIAPIKey,
+		Model:        model,
+		SystemPrompt: sysPrompt,
+	}, userMsg)
+	if err != nil {
+		return translate.Result{}, err
+	}
+	res.Text = stripOuterMarkdownFence(res.Text)
+	return res, nil
+}
+
+// ListAIModels fetches the list of available model IDs from the configured AI
+// endpoint so users can pick a model from a dropdown instead of typing it.
+func (s *TranslateService) ListAIModels(protocol, baseURL, apiKey string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return translate.ListModels(ctx, protocol, baseURL, apiKey)
+}
+
+// TestAI verifies the configured AI protocol, endpoint, API key and model with
+// a fast 5-second translation probe.
+func (s *TranslateService) TestAI(protocol, baseURL, apiKey, model string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	res, err := translate.TranslateAI(ctx, translate.AIConfig{
+		Protocol:     protocol,
+		BaseURL:      baseURL,
+		APIKey:       apiKey,
+		Model:        model,
+		SystemPrompt: "Translate to Simplified Chinese. Output only the translation.",
+	}, "Hello, OmniBench!", "en", "zh-CN")
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return "", fmt.Errorf("测试超时（超过 5 秒无响应），请检查接口地址、协议或更换响应更快的模型")
+		}
+		return "", err
+	}
+	return fmt.Sprintf("连接成功 (%dms) · 返回：%s", res.LatencyMs, res.Text), nil
+}

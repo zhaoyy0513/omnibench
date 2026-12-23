@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+/*
+ * Native Desktop Feel & Global Motion Polish
+ * - Prevents accidental browser text-selection on chrome/buttons
+ * - Sleek thin scrollbars across Windows WebView2
+ * - GPU-composited modal/popover entrance animations
+ * - Respects OS prefers-reduced-motion
+ */
+@layer base {
+    html,
+    body {
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+        overscroll-behavior: none;
+    }
+
+    /* Native desktop thin scrollbars */
+    ::-webkit-scrollbar {
+        width: 7px;
+        height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.28);
+        border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: rgba(148, 163, 184, 0.48);
+    }
+}
+
+/* Smooth spring-like entrance for existing vanilla modals & popovers */
+@keyframes etModalIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.975);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+.modal-overlay:not(.hidden) > .modal {
+    animation: etModalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/*
+ * Adaptive Crystal-Clear Surface for React Launcher & Translator cards.
+ * Obeys --panel-alpha & --panel-blur (0px = crystal clear, no forced blur!)
+ * when a custom wallpaper is active (body.has-bg).
+ */
+.et-glass-card {
+    background: var(--bg-surface);
+}
+body.has-bg .et-glass-card {
+    background: rgba(var(--panel-rgb), var(--panel-alpha)) !important;
+    backdrop-filter: blur(var(--panel-blur, 0px)) !important;
+    -webkit-backdrop-filter: blur(var(--panel-blur, 0px)) !important;
+}
+:root[data-theme="light"] body.has-bg.high-trans .et-glass-card {
+    text-shadow:
+        0 0 4px rgba(255, 255, 255, 0.96),
+        0 0 9px rgba(255, 255, 255, 0.88);
+}
+:root[data-theme="dark"] body.has-bg.high-trans .et-glass-card {
+    text-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.94),
+        0 0 9px rgba(0, 0, 0, 0.82);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
