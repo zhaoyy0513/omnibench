@@ -1109,6 +1109,9 @@
                 <button id="settings-nav-ai" class="nav-item" type="button">
                     <span data-i18n="settings.ai">AI 设置</span>
                 </button>
+                <button id="settings-nav-about" class="nav-item" type="button">
+                    <span data-i18n="settings.about">关于</span>
+                </button>
             </nav>
             <div class="settings-pane">
                 <div id="settings-search-empty" class="settings-search-empty hidden">未找到匹配的设置项，换个关键词试试</div>
@@ -1463,6 +1466,86 @@
 
                 <!-- Pane 5: Global AI Settings (React + shadcn/ui Combobox + Motion) -->
                 <div id="settings-pane-ai" class="hidden" data-pane-label="AI 设置"></div>
+
+                <!-- Pane 6: About OmniBench -->
+                <div id="settings-pane-about" class="hidden" data-pane-label="关于">
+                    <div class="about-hero">
+                        <img src="/brand-avatar.png" alt="OmniBench" class="about-logo"/>
+                        <div class="about-hero-meta">
+                            <div class="about-title-row">
+                                <span id="about-app-name" class="about-app-name">OmniBench</span>
+                                <span id="about-full-ver" class="about-ver-pill">v1.1.0</span>
+                                <span id="about-channel-badge" class="about-channel-badge">RELEASE</span>
+                            </div>
+                            <div id="about-tagline" class="about-tagline">All-in-One Productivity Workspace</div>
+                            <p class="about-desc">
+                                面向软件工程师的轻量级原生多窗口桌面效率套件（Go + Wails v3 + React 19），整合多节点 Docker/Swarm 部署、沉浸式 Markdown 文档工作室与 AI 技术翻译器。
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="about-ver-grid">
+                        <div class="about-stat-card">
+                            <span class="about-stat-lbl">发行版本（大版本）</span>
+                            <span id="about-release-ver" class="about-stat-val mono">v1.1.0</span>
+                        </div>
+                        <div class="about-stat-card">
+                            <span class="about-stat-lbl">开发迭代（小版本）</span>
+                            <span id="about-dev-ver" class="about-stat-val mono">dev.0</span>
+                        </div>
+                        <div class="about-stat-card">
+                            <span class="about-stat-lbl">构建日期</span>
+                            <span id="about-build-date" class="about-stat-val mono">—</span>
+                        </div>
+                        <div class="about-stat-card">
+                            <span class="about-stat-lbl">运行环境</span>
+                            <span id="about-runtime" class="about-stat-val mono">—</span>
+                        </div>
+                    </div>
+
+                    <div class="about-features">
+                        <div class="about-feat-item">
+                            <span class="about-feat-icon">🚀</span>
+                            <div>
+                                <div class="about-feat-title">Deploy 多节点工作台</div>
+                                <div class="about-feat-desc">SSH / TCP 2375 远程管理、流式日志、交互终端、多栈构建与 Swarm 无损发布</div>
+                            </div>
+                        </div>
+                        <div class="about-feat-item">
+                            <span class="about-feat-icon">📖</span>
+                            <div>
+                                <div class="about-feat-title">Markdown 沉浸工作室</div>
+                                <div class="about-feat-desc">按文件记忆模式与进度、目录面包屑、GFM/Mermaid 渲染、AI 排版优化与整篇转译</div>
+                            </div>
+                        </div>
+                        <div class="about-feat-item">
+                            <span class="about-feat-icon">🌐</span>
+                            <div>
+                                <div class="about-feat-title">Translator 工程师翻译器</div>
+                                <div class="about-feat-desc">Google / AI 直译 / AI 排版三引擎、实时停止、多协议通用 AI 配置</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div style="min-width:0;flex:1;padding-right:12px;">
+                            <div class="settings-row-title">GitHub 开源仓库</div>
+                            <div id="about-repo-url" class="settings-row-desc mono" style="word-break:break-all;">https://github.com/zhaoyy0513/omnibench</div>
+                        </div>
+                        <div style="display:flex;gap:6px;flex-shrink:0;">
+                            <button id="btn-about-open-repo" class="btn btn-ghost btn-sm" type="button">打开仓库</button>
+                            <button id="btn-about-open-releases" class="btn btn-primary btn-sm" type="button">查看 Releases</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <div class="settings-row-title">版本信息与开源协议</div>
+                            <div id="about-license" class="settings-row-desc">MIT License · 遵循语义化大版本 + 本地开发小版本规范</div>
+                        </div>
+                        <button id="btn-about-copy-info" class="btn btn-ghost btn-sm" type="button">📋 复制版本信息</button>
+                    </div>
+                </div>
 
             </div>
         </div>

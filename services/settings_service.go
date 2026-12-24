@@ -15,6 +15,7 @@ import (
 
 	"omnibench/internal/settings"
 	"omnibench/internal/sshx"
+	"omnibench/internal/version"
 	"omnibench/internal/wallpaper"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -53,6 +54,12 @@ func NewSettingsService(store *settings.Store) *SettingsService {
 
 func (s *SettingsService) Get() (settings.Data, error) {
 	return s.store.Get()
+}
+
+// GetAppInfo returns application metadata including both Release (major) and
+// Dev (minor) version numbers for the Preferences -> About tab.
+func (s *SettingsService) GetAppInfo() version.AppInfo {
+	return version.Info()
 }
 
 // SaveOptions persists all non-image preference fields in one atomic write and

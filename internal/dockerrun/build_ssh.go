@@ -45,7 +45,7 @@ func StreamBuildSSH(ctx context.Context, t target.Target, contextDir, dockerfile
 		return err
 	}
 
-	err = sshx.StreamCommandWithStdin(ctx, client, "docker "+shellJoin(args), pr, onLine)
+	err = sshx.StreamCommandWithStdin(ctx, client, FormatSSHDockerCommand(ctx, client, t, args, true), pr, onLine)
 	if err == nil {
 		err = tarErr // surface a mid-stream tar failure even if docker exited 0
 	}

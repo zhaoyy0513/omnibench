@@ -3893,8 +3893,14 @@ function openExportTransModal() {
     byId("md-exp-progress-box").classList.add("hidden");
     byId("md-exp-progress-bar").style.width = "0%";
     byId("md-exp-progress-pct").textContent = "0%";
+    langSel.disabled = false;
+    engSel.disabled = false;
+    fileInp.disabled = false;
+    byId<HTMLButtonElement>("btn-md-exp-pick-ai").disabled = false;
     byId<HTMLButtonElement>("btn-md-exp-cancel").disabled = false;
-    byId<HTMLButtonElement>("btn-md-exp-start").disabled = false;
+    const startBtn = byId<HTMLButtonElement>("btn-md-exp-start");
+    startBtn.disabled = false;
+    startBtn.textContent = "开始转译并生成";
     byId("md-export-trans-modal").classList.remove("hidden");
 }
 
@@ -3954,32 +3960,77 @@ async function transpileMarkdownPreservingStyle(
         protectedLines.push(`[[ET_CODE_${idx}]]`);
     }
 
-    // Step 2: Group into coherent semantic chunks (splitting preferentially at headings)
-    const maxChunkChars = useAI ? 2400 : 1800;
-    const chunks: string[] = [];
+    // Step 2: Group into structure-preserving semantic chunks.
+    // Never break tables/lists/blockquotes with synthetic blank lines!
+    // Each chunk records the exact separator ("\n" vs "\n\n") that originally
+    // separated it from the previous chunk.
+    const maxChunkChars = useAI ? 3200 : 1800;
+    const isTableLine = (l: string) => {
+        const t = l.trim();
+        return t.startsWith("|") && t.includes("|", 1);
+    };
+
+    interface TranspileChunk {
+        text: string;
+        joinSep: "\n" | "\n\n";
+    }
+    const chunks: TranspileChunk[] = [];
     let current: string[] = [];
     let currentLen = 0;
+    let pendingJoinSep: "\n" | "\n\n" = "\n\n";
 
-    const flush = () => {
+    const flush = (nextSep: "\n" | "\n\n") => {
+        while (current.length > 0 && !current[0].trim()) current.shift();
+        while (current.length > 0 && !current[current.length - 1].trim()) current.pop();
         if (current.length > 0) {
-            chunks.push(current.join("\n"));
+            chunks.push({ text: current.join("\n"), joinSep: pendingJoinSep });
             current = [];
             currentLen = 0;
+            pendingJoinSep = nextSep;
         }
     };
 
-    for (const line of protectedLines) {
-        const isHeading = /^#{1,6}\s+/.test(line.trim());
+    for (let li = 0; li < protectedLines.length; li++) {
+        const line = protectedLines[li];
+        const trimmed = line.trim();
+        const isHeading = /^#{1,6}\s+/.test(trimmed);
         const addLen = line.length + 1;
-        if (isHeading && currentLen >= maxChunkChars * 0.55) {
-            flush();
-        } else if (currentLen + addLen > maxChunkChars && current.length > 0) {
-            flush();
+
+        // If a table is starting and adding it would exceed maxChunkChars,
+        // flush BEFORE the table so the whole table stays intact whenever possible.
+        const prevLine = li > 0 ? protectedLines[li - 1] : "";
+        const startingTable = isTableLine(line) && !isTableLine(prevLine);
+        if (startingTable && current.length > 0) {
+            let tableLen = 0;
+            let k = li;
+            while (k < protectedLines.length && isTableLine(protectedLines[k])) {
+                tableLen += protectedLines[k].length + 1;
+                k++;
+            }
+            if (currentLen + tableLen > maxChunkChars && currentLen > 0) {
+                const hadBlankBefore = prevLine.trim() === "";
+                flush(hadBlankBefore ? "\n\n" : "\n");
+            }
         }
+
+        if (isHeading && currentLen >= maxChunkChars * 0.5) {
+            const hadBlankBefore = prevLine.trim() === "";
+            flush(hadBlankBefore ? "\n\n" : "\n");
+        } else if (trimmed === "" && currentLen >= maxChunkChars * 0.78) {
+            flush("\n\n");
+            continue;
+        } else if (currentLen + addLen > maxChunkChars && current.length > 0) {
+            // If we must split inside a very large table or list, preserve single "\n"
+            // so the table/list remains one unbroken Markdown block after merging!
+            const inSameTable = isTableLine(line) && isTableLine(prevLine);
+            const hadBlankBefore = prevLine.trim() === "";
+            flush(inSameTable ? "\n" : hadBlankBefore ? "\n\n" : "\n");
+        }
+
         current.push(line);
         currentLen += addLen;
     }
-    flush();
+    flush("\n\n");
 
     const total = chunks.length;
     if (total === 0) return markdown;
@@ -3988,33 +4039,46 @@ async function transpileMarkdownPreservingStyle(
     let done = 0;
     onProgress(0, total);
 
-    const mode = useAI ? "md_doc" : "google";
+    const mode = useAI ? "md_doc" : "md_doc_google";
     let cursor = 0;
+    let aborted = false;
     const concurrency = useAI ? 2 : 3;
     const workers = Array.from({ length: Math.min(concurrency, total) }, async () => {
-        while (cursor < total) {
+        while (!aborted && cursor < total) {
             const idx = cursor++;
-            const chunk = chunks[idx];
-            if (!chunk.trim() || /^(\[\[ET_CODE_\d+\]\]\s*)+$/.test(chunk.trim())) {
-                translatedChunks[idx] = chunk;
-            } else {
-                const res = await TranslateService.TranslateWithMode(chunk, "auto", targetLang, mode);
-                let out = (res.text || chunk).trim();
-                if (out.startsWith("```markdown") || out.startsWith("```md")) {
-                    const nl = out.indexOf("\n");
-                    if (nl > 0) out = out.slice(nl + 1);
-                    if (out.endsWith("```")) out = out.slice(0, -3).trimEnd();
+            const chunk = chunks[idx].text;
+            try {
+                if (!chunk.trim() || /^(\[\[ET_CODE_\d+\]\]\s*)+$/.test(chunk.trim())) {
+                    translatedChunks[idx] = chunk;
+                } else {
+                    const res = await TranslateService.TranslateWithMode(chunk, "auto", targetLang, mode);
+                    if (aborted) return;
+                    let out = (res.text || chunk).trim();
+                    if (out.startsWith("```markdown") || out.startsWith("```md")) {
+                        const nl = out.indexOf("\n");
+                        if (nl > 0) out = out.slice(nl + 1);
+                        if (out.endsWith("```")) out = out.slice(0, -3).trimEnd();
+                    }
+                    translatedChunks[idx] = out;
                 }
-                translatedChunks[idx] = out;
+                if (aborted) return;
+                done++;
+                onProgress(done, total);
+            } catch (err) {
+                aborted = true;
+                throw err;
             }
-            done++;
-            onProgress(done, total);
         }
     });
     await Promise.all(workers);
 
-    // Step 3: Restore protected fenced code blocks verbatim
-    let merged = translatedChunks.join("\n\n");
+    // Step 3: Re-join chunks using their exact original separators ("\n" for split tables/lists, "\n\n" between sections)
+    let merged = translatedChunks[0] || "";
+    for (let ci = 1; ci < translatedChunks.length; ci++) {
+        const part = translatedChunks[ci] || "";
+        const sep = chunks[ci].joinSep;
+        merged += sep + part;
+    }
     merged = merged.replace(/\[\[\s*ET_CODE_(\d+)\s*\]\]/g, (_, idxStr: string) => {
         const idx = Number(idxStr);
         return codeBlocks[idx] ?? `[[ET_CODE_${idxStr}]]`;
@@ -4128,6 +4192,7 @@ function wireExportTransModal() {
 
         const startBtn = byId<HTMLButtonElement>("btn-md-exp-start");
         const cancelBtn = byId<HTMLButtonElement>("btn-md-exp-cancel");
+        const pickAiBtn = byId<HTMLButtonElement>("btn-md-exp-pick-ai");
         const minBtn = byId("btn-md-exp-minimize");
         const progBox = byId("md-exp-progress-box");
         const progBar = byId("md-exp-progress-bar");
@@ -4135,7 +4200,12 @@ function wireExportTransModal() {
         const progLbl = byId("md-exp-progress-label");
 
         startBtn.disabled = true;
+        startBtn.textContent = "⏳ 转译中 (0%)…";
         cancelBtn.disabled = true;
+        langSel.disabled = true;
+        engSel.disabled = true;
+        fileInp.disabled = true;
+        pickAiBtn.disabled = true;
         minBtn.classList.remove("hidden");
         progBox.classList.remove("hidden");
         progBar.style.width = "6%";
@@ -4154,10 +4224,12 @@ function wireExportTransModal() {
                 targetLang,
                 useAI,
                 (done, total) => {
+                    if (!exportTransRunning) return;
                     const pct = Math.min(98, Math.round((done * 100) / Math.max(1, total)));
                     progBar.style.width = `${Math.max(6, pct)}%`;
                     progPct.textContent = `${pct}%`;
                     progLbl.textContent = `正在转译第 ${done} / ${total} 章节块…`;
+                    startBtn.textContent = `⏳ 转译中 (${pct}%)…`;
                     byId("md-tp-bar").style.width = `${Math.max(6, pct)}%`;
                     byId("md-tp-sub").textContent = `${pct}% · ${done}/${total} 章节块`;
                 },
@@ -4183,6 +4255,7 @@ function wireExportTransModal() {
             progBar.style.width = "100%";
             progPct.textContent = "100%";
             progLbl.textContent = `🎉 转译完成：${savedName}`;
+            startBtn.textContent = "✔ 转译完成";
 
             const savedDir = parentDirOf(savedPath);
             if (savedDir) {
@@ -4217,12 +4290,20 @@ function wireExportTransModal() {
             if (exportTransMinimized) {
                 pill.classList.add("hidden");
             }
+            progBar.style.width = "0%";
+            progPct.textContent = "失败";
+            progLbl.textContent = "转译失败，请重试";
             showToast(`转译文档失败：${describeError(err)}`, "error");
         } finally {
             exportTransRunning = false;
             exportTransMinimized = false;
             startBtn.disabled = false;
+            startBtn.textContent = "开始转译并生成";
             cancelBtn.disabled = false;
+            langSel.disabled = false;
+            engSel.disabled = false;
+            fileInp.disabled = false;
+            pickAiBtn.disabled = false;
             minBtn.classList.add("hidden");
         }
     });

@@ -19,10 +19,11 @@ const polishSystemPrompt = `你是一位资深软件工程师兼专业技术翻�
 4. 只输出排版后的译文本身，不要加任何开场白、解释或外层代码块围栏。`
 
 const mdDocSystemPrompt = `你是一位资深软件工程师兼专业技术文档翻译专家。请将输入的 Markdown 章节精准、流畅地翻译为目标语言，并严格遵守以下格式规范：
-1. 完整保留所有 Markdown 语法结构：标题（# / ## / ###）、无序/有序/任务列表（- / 1. / - [ ]）、引用块（>）、表格竖线（|）与分隔行、加粗（**）、斜体（*）、行内代码（反引号）和超链接 URL。
-2. 所有形如 [[ET_CODE_0]]、[[ET_CODE_1]] 的占位符必须原样保留在原位置，绝不能修改、删除或翻译。
-3. 保留代码标识符、类名、变量名、命令行、文件路径与专业技术术语。
-4. 只输出翻译后的 Markdown 正文本身，严禁在外层包裹 ` + "```markdown" + ` 代码块或添加任何解释。`
+1. 完整保留所有 Markdown 语法结构与排版样式：标题（# / ## / ###）、无序/有序/任务列表（- / 1. / - [ ]）及其缩进层级、引用块（>）、表格竖线（|）与分隔行（| --- |）、加粗（**）、斜体（*）、行内代码（反引号）和超链接 URL。
+2. 表格严格保持原样结构：每条表格记录必须保持单行（严禁在单元格内插入真实换行），严禁在表格行之间插入空行，严禁增删列数；如果输入仅为表格续行（无表头与分隔行），切勿擅自补加表头或分隔行，直接逐行原样翻译。
+3. 所有形如 [[ET_CODE_0]]、[[ET_CODE_1]] 的占位符必须原样保留在原位置，绝不能修改、删除或翻译。
+4. 保留代码标识符、类名、变量名、命令行、文件路径、Commit Hash 与专业技术术语。
+5. 只输出翻译后的 Markdown 正文本身，严禁在外层包裹 ` + "```markdown" + ` 代码块或添加任何解释。`
 
 // TranslateService exposes Google Translate and multi-protocol AI translation
 // (OpenAI Chat Completions, OpenAI Responses, Anthropic Messages) backed by
@@ -81,22 +82,41 @@ func (s *TranslateService) Translate(text, sourceLang, targetLang string, useAI 
 //   - "ai": stateless AI precision translation
 //   - "ai_polish": single-pass stateless AI translation + Markdown technical formatting
 func (s *TranslateService) TranslateWithMode(text, sourceLang, targetLang, mode string) (translate.Result, error) {
-	if mode == "" || mode == "google" {
-		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	if mode == "" || mode == "google" || mode == "md_doc_google" {
+		timeout := 25 * time.Second
+		if mode == "md_doc_google" {
+			timeout = 35 * time.Second
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		if mode != "md_doc_google" {
+			seq := s.registerActiveCancel(cancel)
+			defer func() {
+				s.clearActiveCancel(seq)
+				cancel()
+			}()
+		} else {
+			defer cancel()
+		}
+		return translate.Google(ctx, text, sourceLang, targetLang)
+	}
+
+	timeout := 120 * time.Second
+	if mode == "md_doc" {
+		timeout = 180 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	// Document transpilation (md_doc) runs multiple section chunks concurrently;
+	// do NOT register it on the single-slot interactive translator cancel handle,
+	// otherwise chunk N+1 immediately cancels chunk N!
+	if mode != "md_doc" {
 		seq := s.registerActiveCancel(cancel)
 		defer func() {
 			s.clearActiveCancel(seq)
 			cancel()
 		}()
-		return translate.Google(ctx, text, sourceLang, targetLang)
+	} else {
+		defer cancel()
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-	seq := s.registerActiveCancel(cancel)
-	defer func() {
-		s.clearActiveCancel(seq)
-		cancel()
-	}()
 
 	cfg, err := s.settings.Get()
 	if err != nil {

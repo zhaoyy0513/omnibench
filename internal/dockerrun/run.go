@@ -68,7 +68,16 @@ func Run(ctx context.Context, t target.Target, args ...string) (string, error) {
 		return "", err
 	}
 
-	out, err := sshx.RunCommand(ctx, client, "docker "+shellJoin(args))
+	cmdStr := FormatSSHDockerCommand(ctx, client, t, args, false)
+	out, err := sshx.RunCommand(ctx, client, cmdStr)
+	if err != nil && getSSHMode(t) == sshModeDirect && isDockerSockPermissionDenied(out) {
+		if _, ok := probeFallbackSSHMode(ctx, client, t); ok {
+			cmdStr = FormatSSHDockerCommand(ctx, client, t, args, false)
+			out, err = sshx.RunCommand(ctx, client, cmdStr)
+		} else {
+			return out, fmt.Errorf("docker %s (远程 %s): %w\n%s\n提示：SSH 用户 %q 无 /var/run/docker.sock 权限，请在服务器执行 sudo usermod -aG docker %s 后重新登录，或改用 TCP 2375 直连。", strings.Join(args, " "), t.Name, err, out, t.User, t.User)
+		}
+	}
 	if err != nil {
 		return out, fmt.Errorf("docker %s (远程 %s): %w\n%s", strings.Join(args, " "), t.Name, err, out)
 	}
@@ -91,7 +100,7 @@ func Stream(ctx context.Context, t target.Target, onLine func(string), args ...s
 		return err
 	}
 
-	return sshx.StreamCommand(ctx, client, "docker "+shellJoin(args), onLine)
+	return sshx.StreamCommand(ctx, client, FormatSSHDockerCommand(ctx, client, t, args, false), onLine)
 }
 
 func streamLocal(cmd *exec.Cmd, onLine func(string)) error {

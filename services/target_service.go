@@ -30,19 +30,20 @@ func (s *TargetService) List() ([]target.Target, error) {
 }
 
 func (s *TargetService) Save(t target.Target) (target.Target, error) {
-	if !t.IsLocal && t.Host == "" {
+	if !t.IsLocal && strings.TrimSpace(t.Host) == "" {
 		return target.Target{}, fmt.Errorf("主机地址不能为空")
 	}
-	if !t.IsLocal && t.User == "" {
+	if !t.IsLocal && t.ConnMethod != target.ConnTCP && strings.TrimSpace(t.User) == "" {
 		return target.Target{}, fmt.Errorf("用户名不能为空")
 	}
 	saved, err := s.store.Save(t)
 	if err != nil {
 		return target.Target{}, err
 	}
-	// Credentials may have changed -- forget any pooled SSH connection for
-	// this host so the next command re-authenticates with the new values.
+	// Credentials may have changed -- forget any pooled SSH connection and
+	// cached SSH docker invocation modes so the next command re-probes cleanly.
 	sshx.DropAll()
+	dockerrun.ResetSSHModes()
 	return saved, nil
 }
 
@@ -50,6 +51,7 @@ func (s *TargetService) Delete(id string) error {
 	err := s.store.Delete(id)
 	if err == nil {
 		sshx.DropAll()
+		dockerrun.ResetSSHModes()
 	}
 	return err
 }

@@ -5,13 +5,16 @@
 package dockerexec
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 
+	"omnibench/internal/dockerrun"
 	"omnibench/internal/sshx"
 	"omnibench/internal/target"
 )
@@ -102,11 +105,9 @@ func startSSH(t target.Target, containerID, shell string, cols, rows int, onOutp
 	}
 
 	args := buildShellArgs(containerID, shell)
-	quoted := make([]string, len(args))
-	for i, a := range args {
-		quoted[i] = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
-	}
-	cmd := "docker " + strings.Join(quoted, " ")
+	warmCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	cmd := dockerrun.FormatSSHDockerCommand(warmCtx, client, t, args, true)
+	cancel()
 
 	if err := sess.Start(cmd); err != nil {
 		_ = sess.Close()

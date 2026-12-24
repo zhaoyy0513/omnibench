@@ -17,6 +17,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as settings$0 from "../internal/settings/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as version$0 from "../internal/version/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as wallpaper$0 from "../internal/wallpaper/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -58,6 +61,16 @@ export function Get(): $CancellablePromise<settings$0.Data> {
 }
 
 /**
+ * GetAppInfo returns application metadata including both Release (major) and
+ * Dev (minor) version numbers for the Preferences -> About tab.
+ */
+export function GetAppInfo(): $CancellablePromise<version$0.AppInfo> {
+    return $Call.ByID(547071682).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * GetConfigDir returns the OS path where targets.json, projects.json, and
  * settings.json are stored.
  */
@@ -71,7 +84,7 @@ export function GetConfigDir(): $CancellablePromise<string> {
  */
 export function GetMarkdownTranslationStore(): $CancellablePromise<$models.MarkdownTranslationStore> {
     return $Call.ByID(1097032326).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -81,7 +94,7 @@ export function GetMarkdownTranslationStore(): $CancellablePromise<$models.Markd
  */
 export function InspectMigrationDirs(items: $models.MigrateItem[]): $CancellablePromise<$models.MigrateDirSummary[]> {
     return $Call.ByID(405504633, items).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -90,7 +103,7 @@ export function InspectMigrationDirs(items: $models.MigrateItem[]): $Cancellable
  */
 export function ListMarkdownHistory(): $CancellablePromise<$models.MarkdownHistoryEntry[]> {
     return $Call.ByID(266624432).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -121,7 +134,7 @@ export function OpenFolder(dir: string): $CancellablePromise<void> {
  */
 export function OpenMarkdownFile(defaultDir: string): $CancellablePromise<$models.MarkdownFileResult> {
     return $Call.ByID(1441662694, defaultDir).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -131,7 +144,7 @@ export function OpenMarkdownFile(defaultDir: string): $CancellablePromise<$model
  */
 export function OpenMarkdownFolder(defaultDir: string): $CancellablePromise<$models.MarkdownFolderResult> {
     return $Call.ByID(869323316, defaultDir).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -171,7 +184,7 @@ export function PutMarkdownParagraphTranslation(key: string, translated: string)
  */
 export function ReadMarkdownFile(path: string): $CancellablePromise<$models.MarkdownFileResult> {
     return $Call.ByID(4028829858, path).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType8($result);
     });
 }
 
@@ -188,7 +201,7 @@ export function RelocateAppDataDir(newDir: string): $CancellablePromise<string> 
  */
 export function RemoveMarkdownHistory(path: string): $CancellablePromise<$models.MarkdownHistoryEntry[]> {
     return $Call.ByID(2415022972, path).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -238,7 +251,7 @@ export function SaveMarkdownFile(existingPath: string, defaultFilename: string, 
  */
 export function SaveMarkdownHistory(entry: $models.MarkdownHistoryEntry): $CancellablePromise<$models.MarkdownHistoryEntry[]> {
     return $Call.ByID(2032269859, entry).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType7($result);
     });
 }
 
@@ -274,7 +287,7 @@ export function SaveWallpaperToLibrary(dataURL: string, title: string, dir: stri
  */
 export function ScanMarkdownFolder(folder: string): $CancellablePromise<$models.MarkdownFolderResult> {
     return $Call.ByID(3400066417, folder).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType9($result);
     });
 }
 
@@ -313,10 +326,11 @@ export function SetTheme(theme: string): $CancellablePromise<void> {
 // Private type creation functions
 const $$createType0 = wallpaper$0.FetchResult.createFrom;
 const $$createType1 = settings$0.Data.createFrom;
-const $$createType2 = $models.MarkdownTranslationStore.createFrom;
-const $$createType3 = $models.MigrateDirSummary.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = $models.MarkdownHistoryEntry.createFrom;
-const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = $models.MarkdownFileResult.createFrom;
-const $$createType8 = $models.MarkdownFolderResult.createFrom;
+const $$createType2 = version$0.AppInfo.createFrom;
+const $$createType3 = $models.MarkdownTranslationStore.createFrom;
+const $$createType4 = $models.MigrateDirSummary.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = $models.MarkdownHistoryEntry.createFrom;
+const $$createType7 = $Create.Array($$createType6);
+const $$createType8 = $models.MarkdownFileResult.createFrom;
+const $$createType9 = $models.MarkdownFolderResult.createFrom;

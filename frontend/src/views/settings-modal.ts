@@ -49,7 +49,7 @@ let currentBgLuminance = 110;
 let currentBgPosX = 50;
 let currentBgPosY = 32;
 let hasPreviousBg = false;
-let activeSettingsPane: "general" | "terminal" | "appearance" | "paths" | "ai" = "general";
+let activeSettingsPane: "general" | "terminal" | "appearance" | "paths" | "ai" | "about" = "general";
 
 function joinWinPath(base: string, ...parts: string[]): string {
     const clean = base.replace(/[\\/]+$/, "");
@@ -540,7 +540,7 @@ export function closeSettingsModal() {
 }
 
 export function openSettingsAt(
-    pane: "general" | "terminal" | "appearance" | "paths" | "ai" = "general",
+    pane: "general" | "terminal" | "appearance" | "paths" | "ai" | "about" = "general",
     onClose?: () => void,
 ) {
     pendingSettingsCloseCb = onClose || null;
@@ -552,7 +552,7 @@ export function openAISettingsPane(onClose?: () => void) {
     openSettingsAt("ai", onClose);
 }
 
-function showSettingsPane(pane: "general" | "terminal" | "appearance" | "paths" | "ai") {
+function showSettingsPane(pane: "general" | "terminal" | "appearance" | "paths" | "ai" | "about") {
     activeSettingsPane = pane;
     const searchInput = byId<HTMLInputElement>("settings-search");
     if (searchInput.value.trim() !== "") {
@@ -563,12 +563,13 @@ function showSettingsPane(pane: "general" | "terminal" | "appearance" | "paths" 
 
 function applySettingsSearch(rawQuery: string) {
     const q = rawQuery.trim().toLowerCase();
-    const panes: Array<{ key: "general" | "terminal" | "appearance" | "paths" | "ai"; navId: string; paneId: string }> = [
+    const panes: Array<{ key: "general" | "terminal" | "appearance" | "paths" | "ai" | "about"; navId: string; paneId: string }> = [
         { key: "general", navId: "settings-nav-general", paneId: "settings-pane-general" },
         { key: "terminal", navId: "settings-nav-terminal", paneId: "settings-pane-terminal" },
         { key: "appearance", navId: "settings-nav-appearance", paneId: "settings-pane-appearance" },
         { key: "paths", navId: "settings-nav-paths", paneId: "settings-pane-paths" },
         { key: "ai", navId: "settings-nav-ai", paneId: "settings-pane-ai" },
+        { key: "about", navId: "settings-nav-about", paneId: "settings-pane-about" },
     ];
 
     // Remove previous temporary search section headings
@@ -860,6 +861,48 @@ export function initSettingsModal() {
     byId("settings-nav-appearance").addEventListener("click", () => showSettingsPane("appearance"));
     byId("settings-nav-paths").addEventListener("click", () => showSettingsPane("paths"));
     byId("settings-nav-ai").addEventListener("click", () => showSettingsPane("ai"));
+    byId("settings-nav-about").addEventListener("click", () => showSettingsPane("about"));
+
+    // Hydrate About pane with compiled Release + Dev version metadata
+    let aboutRepoUrl = "https://github.com/zhaoyy0513/omnibench";
+    let aboutReleasesUrl = "https://github.com/zhaoyy0513/omnibench/releases";
+    let aboutCopySummary = "OmniBench";
+    void SettingsService.GetAppInfo()
+        .then((info) => {
+            byId("about-app-name").textContent = info.appName || "OmniBench";
+            byId("about-tagline").textContent = info.tagline || "All-in-One Productivity Workspace";
+            byId("about-full-ver").textContent = info.fullVersion || info.releaseVersion;
+            const badge = byId("about-channel-badge");
+            badge.textContent = info.isDevBuild ? "DEV" : "RELEASE";
+            badge.classList.toggle("is-dev", Boolean(info.isDevBuild));
+            byId("about-release-ver").textContent = info.releaseVersion;
+            byId("about-dev-ver").textContent = info.devVersion;
+            byId("about-build-date").textContent = info.buildDate || "—";
+            byId("about-runtime").textContent = `${info.goVersion} · ${info.platform}`;
+            if (info.repoUrl) {
+                aboutRepoUrl = info.repoUrl;
+                byId("about-repo-url").textContent = info.repoUrl;
+            }
+            if (info.releasesUrl) {
+                aboutReleasesUrl = info.releasesUrl;
+            }
+            byId("about-license").textContent = `${info.license || "MIT License"} · 遵循语义化大版本 + 本地开发小版本规范`;
+            aboutCopySummary = `${info.appName} ${info.fullVersion} (Release: ${info.releaseVersion}, Dev: ${info.devVersion}, Build: ${info.buildDate}, Runtime: ${info.goVersion} ${info.platform})\n${aboutRepoUrl}`;
+        })
+        .catch(() => {});
+
+    byId("btn-about-open-repo").addEventListener("click", () => {
+        void SettingsService.OpenExternalURL(aboutRepoUrl).catch((err) => showToast(describeError(err), "error"));
+    });
+    byId("btn-about-open-releases").addEventListener("click", () => {
+        void SettingsService.OpenExternalURL(aboutReleasesUrl).catch((err) => showToast(describeError(err), "error"));
+    });
+    byId("btn-about-copy-info").addEventListener("click", () => {
+        void navigator.clipboard
+            .writeText(aboutCopySummary)
+            .then(() => showToast("已复制版本信息到剪贴板", "success"))
+            .catch(() => showToast("复制失败", "error"));
+    });
 
     // Mount React + shadcn/ui Combobox AI Settings panel lazily on demand
     let aiPanelMounted = false;

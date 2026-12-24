@@ -41,7 +41,7 @@ func ReadBinary(ctx context.Context, t target.Target, dst io.Writer, args ...str
 	sess.Stdout = dst
 	sess.Stderr = &stderr
 
-	command := "docker " + shellJoin(args)
+	command := FormatSSHDockerCommand(ctx, client, t, args, false)
 	if err := sess.Start(command); err != nil {
 		return err
 	}
@@ -76,5 +76,5 @@ func WriteBinaryAndStream(ctx context.Context, t target.Target, stdin io.Reader,
 	if err != nil {
 		return err
 	}
-	return sshx.StreamCommandWithStdin(ctx, client, "docker "+shellJoin(args), stdin, onLine)
+	return sshx.StreamCommandWithStdin(ctx, client, FormatSSHDockerCommand(ctx, client, t, args, true), stdin, onLine)
 }
