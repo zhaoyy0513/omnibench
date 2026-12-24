@@ -27,6 +27,14 @@ import {
     removeSmartWallpaper,
     renderSmartWallpaper,
 } from "../ui/smart-wallpaper";
+import {
+    ONBOARDING_TOURS,
+    getCompletedTours,
+    getCurrentOnboardingWindow,
+    launchTourOrJump,
+    resetTours,
+    type OnboardingTourId,
+} from "../ui/onboarding";
 
 let onLanguageChanged: (() => void) | null = null;
 let onPollIntervalChanged: (() => void) | null = null;
@@ -49,7 +57,7 @@ let currentBgLuminance = 110;
 let currentBgPosX = 50;
 let currentBgPosY = 32;
 let hasPreviousBg = false;
-let activeSettingsPane: "general" | "terminal" | "appearance" | "paths" | "ai" | "about" = "general";
+let activeSettingsPane: "general" | "terminal" | "appearance" | "paths" | "ai" | "onboarding" | "about" = "general";
 
 function joinWinPath(base: string, ...parts: string[]): string {
     const clean = base.replace(/[\\/]+$/, "");
@@ -540,7 +548,7 @@ export function closeSettingsModal() {
 }
 
 export function openSettingsAt(
-    pane: "general" | "terminal" | "appearance" | "paths" | "ai" | "about" = "general",
+    pane: "general" | "terminal" | "appearance" | "paths" | "ai" | "onboarding" | "about" = "general",
     onClose?: () => void,
 ) {
     pendingSettingsCloseCb = onClose || null;
@@ -552,8 +560,106 @@ export function openAISettingsPane(onClose?: () => void) {
     openSettingsAt("ai", onClose);
 }
 
-function showSettingsPane(pane: "general" | "terminal" | "appearance" | "paths" | "ai" | "about") {
+function syncOnboardingSelectionMeta() {
+    const host = document.getElementById("onboarding-settings-groups");
+    if (!host) return;
+    const boxes = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"][data-tour-id]'));
+    const checkedCount = boxes.filter((b) => b.checked).length;
+    const selectAll = byId<HTMLInputElement>("onboarding-select-all");
+    selectAll.checked = boxes.length > 0 && checkedCount === boxes.length;
+    selectAll.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+    byId("onboarding-selected-count").textContent = String(checkedCount);
+}
+
+function renderOnboardingSettingsPane() {
+    const host = document.getElementById("onboarding-settings-groups");
+    if (!host) return;
+    const completed = getCompletedTours();
+    const curWin = getCurrentOnboardingWindow();
+    const doneCount = ONBOARDING_TOURS.filter((t) => completed[t.id]).length;
+    byId("onboarding-progress-summary").textContent = `已完成 ${doneCount} / ${ONBOARDING_TOURS.length} 项引导`;
+
+    // Preserve previous checkbox states if already rendered, otherwise default all checked
+    const prevChecked = new Map<string, boolean>();
+    host.querySelectorAll<HTMLInputElement>('input[type="checkbox"][data-tour-id]').forEach((b) => {
+        if (b.dataset.tourId) prevChecked.set(b.dataset.tourId, b.checked);
+    });
+
+    host.innerHTML = "";
+    const groups = new Map<string, typeof ONBOARDING_TOURS>();
+    for (const tour of ONBOARDING_TOURS) {
+        const list = groups.get(tour.group) || [];
+        list.push(tour);
+        groups.set(tour.group, list);
+    }
+
+    for (const [groupName, tours] of groups.entries()) {
+        const sec = document.createElement("section");
+        sec.className = "onboarding-group";
+
+        const head = document.createElement("div");
+        head.className = "onboarding-group-title";
+        const groupDone = tours.filter((t) => completed[t.id]).length;
+        head.innerHTML = `<span>${groupName}</span><span class="mono" style="opacity:0.75;">${groupDone}/${tours.length}</span>`;
+        sec.appendChild(head);
+
+        for (const tour of tours) {
+            const isDone = Boolean(completed[tour.id]);
+            const isSameWin = tour.window === curWin;
+            const checked = prevChecked.has(tour.id) ? Boolean(prevChecked.get(tour.id)) : true;
+
+            const card = document.createElement("div");
+            card.className = "onboarding-tour-card";
+
+            const chk = document.createElement("input");
+            chk.type = "checkbox";
+            chk.className = "onboarding-tour-chk";
+            chk.dataset.tourId = tour.id;
+            chk.checked = checked;
+            chk.addEventListener("change", syncOnboardingSelectionMeta);
+
+            const info = document.createElement("div");
+            info.className = "onboarding-tour-info";
+            info.innerHTML = `
+                <div class="onboarding-tour-title-row">
+                    <span class="onboarding-tour-title">${tour.title}</span>
+                    <span class="reset-tour-badge ${isDone ? "done" : "pending"}">${isDone ? "已完成" : "未引导"}</span>
+                    ${tour.hasTryIt ? `<span class="onboarding-tryit-tag">含试一试</span>` : ""}
+                </div>
+                <div class="onboarding-tour-desc">${tour.desc}</div>
+            `;
+            info.addEventListener("click", () => {
+                chk.checked = !chk.checked;
+                syncOnboardingSelectionMeta();
+            });
+
+            const playBtn = document.createElement("button");
+            playBtn.type = "button";
+            playBtn.className = "btn btn-ghost btn-xs onboarding-play-btn";
+            playBtn.textContent = isSameWin ? "▶ 立即体验" : "↗ 跳转体验";
+            playBtn.title = isSameWin
+                ? "直接跳转到对应位置重新开始该引导"
+                : "打开对应工具窗口并立即开始该引导";
+            playBtn.addEventListener("click", () => {
+                closeSettingsModal();
+                void launchTourOrJump(tour.id);
+            });
+
+            card.append(chk, info, playBtn);
+            sec.appendChild(card);
+        }
+
+        host.appendChild(sec);
+    }
+
+    syncOnboardingSelectionMeta();
+}
+
+function showSettingsPane(pane: "general" | "terminal" | "appearance" | "paths" | "ai" | "onboarding" | "about") {
     activeSettingsPane = pane;
+    if (pane === "onboarding") {
+        renderOnboardingSettingsPane();
+    }
     const searchInput = byId<HTMLInputElement>("settings-search");
     if (searchInput.value.trim() !== "") {
         searchInput.value = "";
@@ -563,12 +669,13 @@ function showSettingsPane(pane: "general" | "terminal" | "appearance" | "paths" 
 
 function applySettingsSearch(rawQuery: string) {
     const q = rawQuery.trim().toLowerCase();
-    const panes: Array<{ key: "general" | "terminal" | "appearance" | "paths" | "ai" | "about"; navId: string; paneId: string }> = [
+    const panes: Array<{ key: "general" | "terminal" | "appearance" | "paths" | "ai" | "onboarding" | "about"; navId: string; paneId: string }> = [
         { key: "general", navId: "settings-nav-general", paneId: "settings-pane-general" },
         { key: "terminal", navId: "settings-nav-terminal", paneId: "settings-pane-terminal" },
         { key: "appearance", navId: "settings-nav-appearance", paneId: "settings-pane-appearance" },
         { key: "paths", navId: "settings-nav-paths", paneId: "settings-pane-paths" },
         { key: "ai", navId: "settings-nav-ai", paneId: "settings-pane-ai" },
+        { key: "onboarding", navId: "settings-nav-onboarding", paneId: "settings-pane-onboarding" },
         { key: "about", navId: "settings-nav-about", paneId: "settings-pane-about" },
     ];
 
@@ -854,6 +961,30 @@ export function initSettingsModal() {
     byId("btn-open-settings").addEventListener("click", () => {
         showSettingsPane("general");
         byId("settings-modal").classList.remove("hidden");
+    });
+    byId("settings-nav-onboarding").addEventListener("click", () => showSettingsPane("onboarding"));
+    byId<HTMLInputElement>("onboarding-select-all").addEventListener("change", (e) => {
+        const checked = (e.target as HTMLInputElement).checked;
+        byId("onboarding-settings-groups")
+            .querySelectorAll<HTMLInputElement>('input[type="checkbox"][data-tour-id]')
+            .forEach((box) => {
+                box.checked = checked;
+            });
+        syncOnboardingSelectionMeta();
+    });
+    byId("btn-onboarding-reset-selected").addEventListener("click", () => {
+        const selected = Array.from(
+            byId("onboarding-settings-groups").querySelectorAll<HTMLInputElement>('input[type="checkbox"][data-tour-id]:checked'),
+        ).map((b) => b.dataset.tourId as OnboardingTourId);
+
+        if (selected.length === 0) {
+            showToast("请至少勾选一项需要重置的引导", "error");
+            return;
+        }
+
+        resetTours(selected);
+        renderOnboardingSettingsPane();
+        showToast(`已重置 ${selected.length} 项新手引导！下次进入对应页面会自动展示，也可直接点「▶ 立即体验」`, "success");
     });
     byId("btn-close-settings").addEventListener("click", closeSettingsModal);
     byId("settings-nav-general").addEventListener("click", () => showSettingsPane("general"));

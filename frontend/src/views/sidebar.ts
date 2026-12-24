@@ -20,6 +20,7 @@ import {
 import { applyLanguageToDOM, getLangSetting, setLangSetting, t, tFmt } from "../i18n";
 import { byId, describeError, escapeAttr, escapeHtml } from "../utils";
 import { openConfirm, showToast } from "../ui/toast-confirm";
+import { maybeStartOnboarding } from "../ui/onboarding";
 
 let editingTargetId: string | null = null;
 let onTargetChanged: ((newTargetId: string) => Promise<void>) | null = null;
@@ -566,7 +567,7 @@ function toggleConnAndAuthFields() {
     byId("f-keypath-field").classList.toggle("hidden", auth !== "key");
 }
 
-export function openAddTargetModal() {
+export function openAddTargetModal(skipAutoTour = false) {
     editingTargetId = null;
     byId("target-modal-title").textContent = "添加远程服务器节点";
     byId<HTMLFormElement>("target-form").reset();
@@ -579,6 +580,9 @@ export function openAddTargetModal() {
     byId("target-form-error").classList.add("hidden");
     byId("target-modal").classList.remove("hidden");
     byId<HTMLInputElement>("f-name").focus();
+    if (!skipAutoTour) {
+        maybeStartOnboarding("deploy_target_modal", { delayMs: 280, allowOverModal: true });
+    }
 }
 
 function openEditTargetModal(tg: Target) {
@@ -777,8 +781,8 @@ export function initSidebar() {
     });
 
     // Nodes manager view controls
-    byId("btn-add-target-quick").addEventListener("click", openAddTargetModal);
-    byId("btn-nodes-add").addEventListener("click", openAddTargetModal);
+    byId("btn-add-target-quick").addEventListener("click", () => openAddTargetModal());
+    byId("btn-nodes-add").addEventListener("click", () => openAddTargetModal());
     byId("btn-ping-all").addEventListener("click", () => void pingAllTargetsConcurrently());
 
     const nodeSearch = byId<HTMLInputElement>("node-search");

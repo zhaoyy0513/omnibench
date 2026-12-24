@@ -13,6 +13,7 @@ import {
 import { applyTheme, type ThemeMode } from "../state";
 import { byId, copyText, describeError, escapeHtml } from "../utils";
 import { openConfirm, showToast } from "../ui/toast-confirm";
+import { isTourCompleted, maybeStartOnboarding } from "../ui/onboarding";
 import { launchConfetti } from "../ui/confetti";
 import { pickAIModel } from "../react/mount";
 import {
@@ -1808,6 +1809,20 @@ async function pickAndOpenMarkdownFolder() {
     }
 }
 
+export function prepareMarkdownTour(tourId: "markdown_sidebar" | "markdown_editor_ai" | "markdown_immersive") {
+    if (tourId === "markdown_sidebar") {
+        if (immersiveActive) setImmersiveMode(false, false);
+        setSideTab("files", true);
+    } else if (tourId === "markdown_editor_ai") {
+        if (immersiveActive) setImmersiveMode(false, false);
+        setLayoutMode("split", false);
+    } else if (tourId === "markdown_immersive") {
+        setImmersiveMode(true, false);
+        const dock = byId("md-immersive-dock");
+        dock.classList.add("is-open", "tour-pin-open");
+    }
+}
+
 function setImmersiveMode(on: boolean, persist = true) {
     immersiveActive = on;
     byId("md-mode-immersive").classList.toggle("active", on);
@@ -1831,6 +1846,10 @@ function setImmersiveMode(on: boolean, persist = true) {
             renderHistoryList();
         }
         scheduleSaveSession();
+        if (on && inMarkdownView && !isTourCompleted("markdown_immersive")) {
+            byId("md-immersive-dock").classList.add("is-open", "tour-pin-open");
+            maybeStartOnboarding("markdown_immersive", { delayMs: 360 });
+        }
     }
 }
 
@@ -1880,9 +1899,24 @@ function replaceTextareaRangeUndoable(
     ta.scrollTop = prevScroll;
 }
 
+let aiOptimizeSeq = 0;
+
+function cancelAIOptimizeMarkdown() {
+    if (!aiOptimizeRunning) return;
+    aiOptimizeSeq++;
+    aiOptimizeRunning = false;
+    void TranslateService.CancelOptimize().catch(() => {});
+    const aiBtn = byId<HTMLButtonElement>("md-btn-ai-optimize-all");
+    aiBtn.disabled = false;
+    aiBtn.classList.remove("is-running");
+    aiBtn.textContent = "✨ AI 优化";
+    aiBtn.title = "使用全局 AI 优化整篇文档的标题、段落、重点加粗与视觉排版";
+    showToast("已取消 AI 排版优化");
+}
+
 async function runAIOptimizeMarkdown(scope: "full" | "selection") {
     if (aiOptimizeRunning) {
-        showToast("AI 正在优化中，请稍候…");
+        cancelAIOptimizeMarkdown();
         return;
     }
     const ta = byId<HTMLTextAreaElement>("md-textarea");
@@ -1895,22 +1929,37 @@ async function runAIOptimizeMarkdown(scope: "full" | "selection") {
         return;
     }
 
+    // Confirm / switch global AI model before launching optimization (same UX as AI bilingual & transpile!)
+    const chosenModel = await pickAIModel({
+        title: scope === "full" ? "确认全文 AI 排版优化模型" : "确认局部 AI 排版优化模型",
+        subtitle:
+            scope === "full"
+                ? "将使用全局 AI 美化整篇文档的标题层级、段落结构与重点加粗（可 Ctrl+Z 撤销），支持 5 秒连接测试"
+                : "将使用全局 AI 优化选中片段的排版与可读性（可 Ctrl+Z 撤销），支持 5 秒连接测试",
+        confirmLabel: scope === "full" ? "✨ 开始全文优化" : "✨ 开始局部优化",
+    });
+    if (!chosenModel) return;
+
     const targetPath = currentFilePath;
     const snapshotValue = ta.value;
     const aiBtn = byId<HTMLButtonElement>("md-btn-ai-optimize-all");
-    const origBtnText = aiBtn.textContent || "✨ AI 优化";
+    const origBtnText = "✨ AI 优化";
+    const mySeq = ++aiOptimizeSeq;
 
     aiOptimizeRunning = true;
-    aiBtn.disabled = true;
-    aiBtn.textContent = scope === "full" ? "⏳ 全文优化中…" : "⏳ 局部优化中…";
+    aiBtn.disabled = false;
+    aiBtn.classList.add("is-running");
+    aiBtn.textContent = scope === "full" ? "■ 停止全文优化" : "■ 停止局部优化";
+    aiBtn.title = "点击立即取消正在进行的 AI 排版优化";
     showToast(
         scope === "full"
-            ? "✨ 正在使用全局 AI 美化整篇文档排版…"
-            : "✨ 正在使用全局 AI 优化选中内容…",
+            ? `✨ 正在使用 ${chosenModel} 美化整篇文档排版（可随时点红色按钮停止）…`
+            : `✨ 正在使用 ${chosenModel} 优化选中内容（可随时点红色按钮停止）…`,
     );
 
     try {
         const res = await TranslateService.OptimizeMarkdown(sourceText, scope);
+        if (mySeq !== aiOptimizeSeq) return;
         const optimized = (res.text || "").trim();
         if (!optimized) {
             showToast("AI 未返回有效优化结果", "error");
@@ -1939,7 +1988,7 @@ async function runAIOptimizeMarkdown(scope: "full" | "selection") {
             scheduleSaveSession();
             const sec = ((res.latencyMs || 0) / 1000).toFixed(1);
             showToast(
-                `✨ ${scope === "full" ? "全文" : "选中内容"} AI 优化完成（${res.engine || "全局 AI"} · ${sec}s），可 Ctrl+Z 撤销`,
+                `✨ ${scope === "full" ? "全文" : "选中内容"} AI 优化完成（${res.engine || chosenModel} · ${sec}s），可 Ctrl+Z 撤销`,
                 "success",
             );
         } else if (targetPath) {
@@ -1956,11 +2005,16 @@ async function runAIOptimizeMarkdown(scope: "full" | "selection") {
             showToast(`✨ 「${name}」AI 优化已完成并暂存，切回即可查看`, "success");
         }
     } catch (err) {
+        if (mySeq !== aiOptimizeSeq) return;
         showToast(`AI 优化失败：${describeError(err)}`, "error");
     } finally {
-        aiOptimizeRunning = false;
-        aiBtn.disabled = false;
-        aiBtn.textContent = origBtnText;
+        if (mySeq === aiOptimizeSeq) {
+            aiOptimizeRunning = false;
+            aiBtn.disabled = false;
+            aiBtn.classList.remove("is-running");
+            aiBtn.textContent = origBtnText;
+            aiBtn.title = "使用全局 AI 优化整篇文档的标题、段落、重点加粗与视觉排版";
+        }
     }
 }
 
@@ -2718,9 +2772,12 @@ export function initMarkdownView() {
         dockZone.classList.add("is-open");
     };
     const scheduleCloseDockMenu = () => {
+        if (dockZone.classList.contains("tour-pin-open")) return;
         if (dockCloseTimer) clearTimeout(dockCloseTimer);
         dockCloseTimer = setTimeout(() => {
-            dockZone.classList.remove("is-open");
+            if (!dockZone.classList.contains("tour-pin-open")) {
+                dockZone.classList.remove("is-open");
+            }
             dockCloseTimer = null;
         }, 220);
     };
@@ -2728,6 +2785,7 @@ export function initMarkdownView() {
     dockZone.addEventListener("mouseleave", scheduleCloseDockMenu);
     fabOrb.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (dockZone.classList.contains("tour-pin-open")) return;
         if (dockZone.classList.contains("is-open")) {
             dockZone.classList.remove("is-open");
         } else {
@@ -2735,6 +2793,7 @@ export function initMarkdownView() {
         }
     });
     document.addEventListener("click", (e) => {
+        if (dockZone.classList.contains("tour-pin-open")) return;
         if (!dockZone.contains(e.target as Node)) {
             dockZone.classList.remove("is-open");
         }
@@ -3073,6 +3132,7 @@ function clearDocumentVirtualTranslations(persist = true) {
     docTranslateSeq++;
     docTranslateActive = false;
     currentDocPinned = {};
+    void TranslateService.CancelBilingual().catch(() => {});
     document.querySelectorAll("#md-preview-paper .md-virtual-trans").forEach((el) => el.remove());
     syncDocTranslateButtons();
     if (persist) {
@@ -3917,6 +3977,7 @@ async function transpileMarkdownPreservingStyle(
     targetLang: string,
     useAI: boolean,
     onProgress: (done: number, total: number) => void,
+    isCancelled?: () => boolean,
 ): Promise<string> {
     const normalized = markdown.replace(/\r\n/g, "\n");
 
@@ -4044,7 +4105,7 @@ async function transpileMarkdownPreservingStyle(
     let aborted = false;
     const concurrency = useAI ? 2 : 3;
     const workers = Array.from({ length: Math.min(concurrency, total) }, async () => {
-        while (!aborted && cursor < total) {
+        while (!aborted && !isCancelled?.() && cursor < total) {
             const idx = cursor++;
             const chunk = chunks[idx].text;
             try {
@@ -4052,7 +4113,7 @@ async function transpileMarkdownPreservingStyle(
                     translatedChunks[idx] = chunk;
                 } else {
                     const res = await TranslateService.TranslateWithMode(chunk, "auto", targetLang, mode);
-                    if (aborted) return;
+                    if (aborted || isCancelled?.()) return;
                     let out = (res.text || chunk).trim();
                     if (out.startsWith("```markdown") || out.startsWith("```md")) {
                         const nl = out.indexOf("\n");
@@ -4061,16 +4122,20 @@ async function transpileMarkdownPreservingStyle(
                     }
                     translatedChunks[idx] = out;
                 }
-                if (aborted) return;
+                if (aborted || isCancelled?.()) return;
                 done++;
                 onProgress(done, total);
             } catch (err) {
                 aborted = true;
+                if (isCancelled?.()) return;
                 throw err;
             }
         }
     });
     await Promise.all(workers);
+    if (isCancelled?.()) {
+        throw new Error("CANCELLED");
+    }
 
     // Step 3: Re-join chunks using their exact original separators ("\n" for split tables/lists, "\n\n" between sections)
     let merged = translatedChunks[0] || "";
@@ -4126,9 +4191,50 @@ function wireExportTransModal() {
         }
     });
 
-    byId("btn-md-exp-cancel").addEventListener("click", () => {
-        if (exportTransRunning) return;
+    let exportTransSeq = 0;
+
+    const resetExportTransUI = () => {
+        const startBtn = byId<HTMLButtonElement>("btn-md-exp-start");
+        const cancelBtn = byId<HTMLButtonElement>("btn-md-exp-cancel");
+        const pickAiBtn = byId<HTMLButtonElement>("btn-md-exp-pick-ai");
+        startBtn.disabled = false;
+        startBtn.textContent = "开始转译并生成";
+        cancelBtn.disabled = false;
+        cancelBtn.classList.remove("btn-danger");
+        cancelBtn.classList.add("btn-ghost");
+        cancelBtn.textContent = "取消";
+        langSel.disabled = false;
+        engSel.disabled = false;
+        fileInp.disabled = false;
+        pickAiBtn.disabled = false;
+        byId("btn-md-exp-minimize").classList.add("hidden");
+        byId("md-exp-progress-box").classList.add("hidden");
+        byId("md-exp-progress-bar").style.width = "0%";
+        byId("md-exp-progress-pct").textContent = "0%";
+    };
+
+    const cancelExportTranspile = () => {
+        if (!exportTransRunning) return;
+        exportTransSeq++;
+        exportTransRunning = false;
+        exportTransMinimized = false;
+        void TranslateService.CancelDocTranspile().catch(() => {});
+        pill.classList.add("hidden");
         byId("md-export-trans-modal").classList.add("hidden");
+        resetExportTransUI();
+        showToast("已停止文档转译");
+    };
+
+    byId("btn-md-exp-cancel").addEventListener("click", () => {
+        if (exportTransRunning) {
+            cancelExportTranspile();
+            return;
+        }
+        byId("md-export-trans-modal").classList.add("hidden");
+    });
+
+    byId("md-tp-stop").addEventListener("click", () => {
+        cancelExportTranspile();
     });
 
     byId("btn-md-exp-minimize").addEventListener("click", () => {
@@ -4136,6 +4242,7 @@ function wireExportTransModal() {
         exportTransMinimized = true;
         byId("md-export-trans-modal").classList.add("hidden");
         pill.classList.remove("hidden", "is-done");
+        byId("md-tp-stop").classList.remove("hidden");
         byId("md-tp-restore").classList.remove("hidden");
         byId("md-tp-open").classList.add("hidden");
         byId("md-tp-close").classList.add("hidden");
@@ -4186,6 +4293,7 @@ function wireExportTransModal() {
         const baseDir = currentFilePath ? parentDirOf(currentFilePath) : currentFolderPath;
         const targetFullPath = baseDir ? `${baseDir.replace(/[\\/]+$/, "")}\\${fileName}` : "";
 
+        const mySeq = ++exportTransSeq;
         exportTransRunning = true;
         exportTransMinimized = false;
         exportLastSavedPath = "";
@@ -4201,7 +4309,10 @@ function wireExportTransModal() {
 
         startBtn.disabled = true;
         startBtn.textContent = "⏳ 转译中 (0%)…";
-        cancelBtn.disabled = true;
+        cancelBtn.disabled = false;
+        cancelBtn.classList.remove("btn-ghost");
+        cancelBtn.classList.add("btn-danger");
+        cancelBtn.textContent = "■ 停止转译";
         langSel.disabled = true;
         engSel.disabled = true;
         fileInp.disabled = true;
@@ -4213,6 +4324,7 @@ function wireExportTransModal() {
         progLbl.textContent = `正在使用 ${useAI ? "AI 精翻" : "Google 翻译"} 分章节转译…`;
 
         pill.classList.remove("is-done");
+        byId("md-tp-stop").classList.remove("hidden");
         byId("md-tp-icon").textContent = "⏳";
         byId("md-tp-title").textContent = `后台转译：${fileName}`;
         byId("md-tp-sub").textContent = "准备中 0%";
@@ -4224,7 +4336,7 @@ function wireExportTransModal() {
                 targetLang,
                 useAI,
                 (done, total) => {
-                    if (!exportTransRunning) return;
+                    if (!exportTransRunning || mySeq !== exportTransSeq) return;
                     const pct = Math.min(98, Math.round((done * 100) / Math.max(1, total)));
                     progBar.style.width = `${Math.max(6, pct)}%`;
                     progPct.textContent = `${pct}%`;
@@ -4233,19 +4345,16 @@ function wireExportTransModal() {
                     byId("md-tp-bar").style.width = `${Math.max(6, pct)}%`;
                     byId("md-tp-sub").textContent = `${pct}% · ${done}/${total} 章节块`;
                 },
+                () => mySeq !== exportTransSeq,
             );
+            if (mySeq !== exportTransSeq) return;
 
             const savedPath = await SettingsService.SaveMarkdownFile(
                 targetFullPath,
                 fileName,
                 translatedMd,
             );
-            if (!savedPath) {
-                exportTransRunning = false;
-                startBtn.disabled = false;
-                cancelBtn.disabled = false;
-                minBtn.classList.add("hidden");
-                pill.classList.add("hidden");
+            if (!savedPath || mySeq !== exportTransSeq) {
                 return;
             }
 
@@ -4272,6 +4381,7 @@ function wireExportTransModal() {
                 byId("md-tp-title").textContent = "文档转译完成！";
                 byId("md-tp-sub").textContent = savedName;
                 byId("md-tp-bar").style.width = "100%";
+                byId("md-tp-stop").classList.add("hidden");
                 byId("md-tp-restore").classList.add("hidden");
                 byId("md-tp-open").classList.remove("hidden");
                 byId("md-tp-close").classList.remove("hidden");
@@ -4287,6 +4397,7 @@ function wireExportTransModal() {
                 showToast(`🎉 转译完成并已加载：${savedName}`, "success");
             }
         } catch (err) {
+            if (mySeq !== exportTransSeq) return;
             if (exportTransMinimized) {
                 pill.classList.add("hidden");
             }
@@ -4295,16 +4406,11 @@ function wireExportTransModal() {
             progLbl.textContent = "转译失败，请重试";
             showToast(`转译文档失败：${describeError(err)}`, "error");
         } finally {
-            exportTransRunning = false;
-            exportTransMinimized = false;
-            startBtn.disabled = false;
-            startBtn.textContent = "开始转译并生成";
-            cancelBtn.disabled = false;
-            langSel.disabled = false;
-            engSel.disabled = false;
-            fileInp.disabled = false;
-            pickAiBtn.disabled = false;
-            minBtn.classList.add("hidden");
+            if (mySeq === exportTransSeq) {
+                exportTransRunning = false;
+                exportTransMinimized = false;
+                resetExportTransUI();
+            }
         }
     });
 }

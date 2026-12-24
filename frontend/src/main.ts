@@ -26,6 +26,13 @@ import {
     setSettingsCallbacks,
     togglePeekWallpaper,
 } from "./views/settings-modal";
+import {
+    closeTryItModal,
+    initOnboardingWindowBridge,
+    initTryItModal,
+    isTourCompleted,
+    maybeStartOnboarding,
+} from "./ui/onboarding";
 
 let pollTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -52,6 +59,7 @@ function wireCommonEscape(extraClosers: Array<() => boolean>) {
         if (exitPeekWallpaper()) return;
         const modals: Array<[string, () => void]> = [
             ["confirm-modal", closeConfirm],
+            ["tour-tryit-modal", closeTryItModal],
             ["wallpaper-preview-modal", closeWallpaperPreviewModal],
             ["settings-modal", closeSettingsModal],
         ];
@@ -71,6 +79,7 @@ async function boot() {
 
     wireNativeDesktopFeel();
     initConfirmDialog();
+    initTryItModal();
     initSettingsModal();
 
     // 1. Launcher Hub Window (React + Tailwind + Motion — zero xterm / zero mermaid!)
@@ -85,6 +94,10 @@ async function boot() {
             onTogglePeek: togglePeekWallpaper,
         });
         await loadSettings();
+        const hadPending = initOnboardingWindowBridge("launcher", () => {});
+        if (!hadPending) {
+            maybeStartOnboarding("launcher", { delayMs: 600 });
+        }
         return;
     }
 
@@ -99,6 +112,10 @@ async function boot() {
             onOpenWallpaper: openRandomWallpaperModal,
         });
         await loadSettings();
+        const hadPending = initOnboardingWindowBridge("translator", () => {});
+        if (!hadPending) {
+            maybeStartOnboarding("translator", { delayMs: 600 });
+        }
         return;
     }
 
@@ -131,6 +148,19 @@ async function boot() {
         md.onEnterMarkdownView();
         byId("app-shell").classList.remove("hidden");
         await loadSettings();
+        const hadPending = initOnboardingWindowBridge("markdown", (tourId) => {
+            if (
+                tourId === "markdown_sidebar" ||
+                tourId === "markdown_editor_ai" ||
+                tourId === "markdown_immersive"
+            ) {
+                md.prepareMarkdownTour(tourId);
+            }
+        });
+        if (!hadPending && !isTourCompleted("markdown_sidebar")) {
+            md.prepareMarkdownTour("markdown_sidebar");
+            maybeStartOnboarding("markdown_sidebar", { delayMs: 550 });
+        }
         return;
     }
 
@@ -188,15 +218,19 @@ async function boot() {
                 silent: state.containers.length > 0,
                 usedCache: state.containers.length > 0,
             });
+            maybeStartOnboarding("deploy_containers", { delayMs: 360 });
         } else if (view === "images") {
             void imagesView.refreshImages({
                 silent: state.images.length > 0,
                 usedCache: state.images.length > 0,
             });
+            maybeStartOnboarding("deploy_images", { delayMs: 360 });
         } else if (view === "projects") {
             projectsView.renderProjects();
+            maybeStartOnboarding("deploy_projects", { delayMs: 360 });
         } else if (view === "nodes") {
             sidebar.renderAllTargetSurfaces();
+            maybeStartOnboarding("deploy_nodes", { delayMs: 360 });
         }
     };
 
@@ -292,6 +326,28 @@ async function boot() {
     ]);
 
     resetPollTimer();
+    const hadPendingDeployTour = initOnboardingWindowBridge("deploy", (tourId) => {
+        projectsView.closeProjectModal();
+        sidebar.closeTargetModal();
+        if (tourId === "deploy_containers") {
+            switchView("containers");
+        } else if (tourId === "deploy_images") {
+            switchView("images");
+        } else if (tourId === "deploy_projects") {
+            switchView("projects");
+        } else if (tourId === "deploy_nodes") {
+            switchView("nodes");
+        } else if (tourId === "deploy_project_modal") {
+            switchView("projects");
+            projectsView.openAddProjectModal(true);
+        } else if (tourId === "deploy_target_modal") {
+            switchView("nodes");
+            sidebar.openAddTargetModal(true);
+        }
+    });
+    if (!hadPendingDeployTour) {
+        maybeStartOnboarding("deploy_containers", { delayMs: 650 });
+    }
 }
 
 window.addEventListener("beforeunload", () => {

@@ -533,25 +533,27 @@
                 <div id="md-immersive-dock" class="md-immersive-dock-zone hidden" role="toolbar" aria-label="沉浸模式快捷控制菜单">
                     <div class="md-dock-panel-wrap">
                         <div class="md-dock-panel">
-                            <div class="md-dock-group-lbl">视图模式</div>
-                            <div class="md-dock-grid md-dock-grid-3">
-                                <button id="md-dock-split" class="md-dock-btn" type="button">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
-                                    <span>分栏</span>
-                                </button>
-                                <button id="md-dock-edit" class="md-dock-btn" type="button">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                                    <span>纯编辑</span>
-                                </button>
-                                <button id="md-dock-read" class="md-dock-btn active" type="button">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
-                                    <span>纯阅读</span>
-                                </button>
+                            <div id="md-dock-group-views" class="md-dock-section">
+                                <div class="md-dock-group-lbl">视图模式</div>
+                                <div class="md-dock-grid md-dock-grid-3">
+                                    <button id="md-dock-split" class="md-dock-btn" type="button">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+                                        <span>分栏</span>
+                                    </button>
+                                    <button id="md-dock-edit" class="md-dock-btn" type="button">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                        <span>纯编辑</span>
+                                    </button>
+                                    <button id="md-dock-read" class="md-dock-btn active" type="button">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                                        <span>纯阅读</span>
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="md-dock-sep"></div>
                             <div class="md-dock-group-lbl">阅读与编辑辅助</div>
-                            <div class="md-dock-font-row">
+                            <div id="md-dock-group-font" class="md-dock-font-row">
                                 <span class="md-dock-font-lbl">正文缩放</span>
                                 <div class="md-dock-font-ctrl">
                                     <button id="md-dock-font-dec" class="md-dock-font-btn" type="button" title="缩小字号">A-</button>
@@ -559,7 +561,7 @@
                                     <button id="md-dock-font-inc" class="md-dock-font-btn" type="button" title="放大字号">A+</button>
                                 </div>
                             </div>
-                            <div class="md-dock-grid">
+                            <div id="md-dock-group-utils" class="md-dock-grid">
                                 <button id="md-dock-find" class="md-dock-btn" type="button" title="文档内查找 (Ctrl+F)">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                                     <span>文档内搜索</span>
@@ -579,24 +581,26 @@
                             </div>
 
                             <div class="md-dock-sep"></div>
-                            <div class="md-dock-group-lbl">双语与转译</div>
-                            <div class="md-dock-grid md-dock-grid-3">
-                                <button id="md-dock-translate-google" class="md-dock-btn" type="button" title="Google 虚拟双语对照翻译（不改原文件）">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                                    <span>Google</span>
-                                </button>
-                                <button id="md-dock-translate-ai" class="md-dock-btn" type="button" title="AI 虚拟双语对照翻译（不改原文件）">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
-                                    <span>AI 双语</span>
-                                </button>
-                                <button id="md-dock-export-trans" class="md-dock-btn" type="button" title="转译整篇文档并生成新 .md 文件">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M12 12v6"/></svg>
-                                    <span>转译导出</span>
-                                </button>
+                            <div id="md-dock-group-trans" class="md-dock-section">
+                                <div class="md-dock-group-lbl">双语与转译</div>
+                                <div class="md-dock-grid md-dock-grid-3">
+                                    <button id="md-dock-translate-google" class="md-dock-btn" type="button" title="Google 虚拟双语对照翻译（不改原文件）">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                                        <span>Google</span>
+                                    </button>
+                                    <button id="md-dock-translate-ai" class="md-dock-btn" type="button" title="AI 虚拟双语对照翻译（不改原文件）">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                                        <span>AI 双语</span>
+                                    </button>
+                                    <button id="md-dock-export-trans" class="md-dock-btn" type="button" title="转译整篇文档并生成新 .md 文件">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M12 12v6"/></svg>
+                                        <span>转译导出</span>
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="md-dock-sep"></div>
-                            <div class="md-dock-grid md-dock-grid-3">
+                            <div id="md-dock-group-bottom" class="md-dock-grid md-dock-grid-3">
                                 <button id="md-dock-theme" class="md-dock-btn" type="button">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
                                     <span id="md-dock-theme-lbl">切换浅色</span>
@@ -1109,6 +1113,9 @@
                 <button id="settings-nav-ai" class="nav-item" type="button">
                     <span data-i18n="settings.ai">AI 设置</span>
                 </button>
+                <button id="settings-nav-onboarding" class="nav-item" type="button">
+                    <span>新手引导</span>
+                </button>
                 <button id="settings-nav-about" class="nav-item" type="button">
                     <span data-i18n="settings.about">关于</span>
                 </button>
@@ -1467,7 +1474,28 @@
                 <!-- Pane 5: Global AI Settings (React + shadcn/ui Combobox + Motion) -->
                 <div id="settings-pane-ai" class="hidden" data-pane-label="AI 设置"></div>
 
-                <!-- Pane 6: About OmniBench -->
+                <!-- Pane 6: Onboarding Tours Manager (Above About) -->
+                <div id="settings-pane-onboarding" class="hidden" data-pane-label="新手引导">
+                    <div class="onboarding-pane-head">
+                        <div class="onboarding-pane-meta">
+                            <div class="onboarding-pane-title">分步新手引导中心</div>
+                            <div class="onboarding-pane-sub">
+                                <span id="onboarding-progress-summary">已完成 0 / 11 项引导</span>
+                                · 可勾选需要重置的条目（默认全选），或直接点右侧「▶ 立即体验」跳转对应界面重新引导
+                            </div>
+                        </div>
+                        <div class="onboarding-pane-actions">
+                            <label class="reset-tour-select-all">
+                                <input id="onboarding-select-all" type="checkbox" checked/>
+                                <span>全选 (<span id="onboarding-selected-count">11</span>)</span>
+                            </label>
+                            <button id="btn-onboarding-reset-selected" class="btn btn-primary btn-xs" type="button">↻ 重置所选引导</button>
+                        </div>
+                    </div>
+                    <div id="onboarding-settings-groups" class="onboarding-groups"></div>
+                </div>
+
+                <!-- Pane 7: About OmniBench -->
                 <div id="settings-pane-about" class="hidden" data-pane-label="关于">
                     <div class="about-hero">
                         <img src="/brand-avatar.png" alt="OmniBench" class="about-logo"/>
@@ -1886,6 +1914,7 @@
             <div id="md-tp-sub" class="md-tp-sub mono">0%</div>
         </div>
         <div class="md-tp-actions">
+            <button id="md-tp-stop" class="btn btn-danger btn-xs" type="button" title="立即停止正在进行的后台转译">■ 停止</button>
             <button id="md-tp-restore" class="btn btn-ghost btn-xs" type="button" title="展开转译进度弹窗">展开</button>
             <button id="md-tp-open" class="btn btn-primary btn-xs hidden" type="button">立即打开</button>
             <button id="md-tp-close" class="md-find-btn hidden" type="button" title="关闭提醒">✕</button>
@@ -1915,6 +1944,25 @@
         <span class="md-pill-badge">⌃ 恢复沉浸</span>
     </button>
     <button id="md-pill-close" class="md-pill-close" type="button" title="关闭沉浸阅读挂起">✕</button>
+</div>
+
+<!-- Interactive "Try-It" Prompt Modal after New Pipeline / New Server Node Tour -->
+<div id="tour-tryit-modal" class="modal-overlay hidden" style="z-index:260;">
+    <div class="modal" style="max-width:440px;">
+        <div class="modal-head">
+            <h2 id="tour-tryit-title">🎉 引导完成！要不要现在试一试？</h2>
+            <button id="btn-tryit-close" class="icon-btn icon-btn-sm" type="button">✕</button>
+        </div>
+        <div class="modal-body">
+            <p id="tour-tryit-desc" style="margin:0;font-size:12.8px;color:var(--text-secondary);line-height:1.65;">
+                我可以帮你预填一份通用示例配置，并高亮引导你修改关键信息，体验填写全过程。
+            </p>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-tryit-cancel" class="btn btn-ghost" type="button">暂不，我自己填</button>
+            <button id="btn-tryit-start" class="btn btn-primary" type="button">✨ 试一试，带我填写</button>
+        </div>
+    </div>
 </div>
 
 <input id="bg-file-input" type="file" accept="image/*" class="hidden"/>

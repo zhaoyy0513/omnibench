@@ -17,6 +17,27 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 import * as translate$0 from "../internal/translate/models.js";
 
 /**
+ * CancelBilingual aborts all currently running virtual bilingual translation batches.
+ */
+export function CancelBilingual(): $CancellablePromise<void> {
+    return $Call.ByID(2885920547);
+}
+
+/**
+ * CancelDocTranspile aborts all currently running Markdown document transpile chunks.
+ */
+export function CancelDocTranspile(): $CancellablePromise<void> {
+    return $Call.ByID(901918058);
+}
+
+/**
+ * CancelOptimize aborts any currently running Markdown AI optimization request.
+ */
+export function CancelOptimize(): $CancellablePromise<void> {
+    return $Call.ByID(287639277);
+}
+
+/**
  * CancelTranslate aborts any currently running translation request immediately.
  */
 export function CancelTranslate(): $CancellablePromise<void> {

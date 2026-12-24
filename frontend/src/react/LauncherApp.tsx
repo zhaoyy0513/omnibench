@@ -167,15 +167,18 @@ export function LauncherApp({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                    <Button variant="ghost" size="xs" onClick={onOpenWallpaper} title="随机发现壁纸">
-                        <Dice5 className="w-3.5 h-3.5" />
-                        <span>换壁纸</span>
-                    </Button>
-                    <Button variant="ghost" size="xs" onClick={onTogglePeek} title="隐藏界面欣赏壁纸">
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>欣赏壁纸</span>
-                    </Button>
+                    <div data-tour="launcher-wallpaper" className="flex items-center gap-1.5">
+                        <Button variant="ghost" size="xs" onClick={onOpenWallpaper} title="随机发现壁纸">
+                            <Dice5 className="w-3.5 h-3.5" />
+                            <span>换壁纸</span>
+                        </Button>
+                        <Button variant="ghost" size="xs" onClick={onTogglePeek} title="隐藏界面欣赏壁纸">
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>欣赏壁纸</span>
+                        </Button>
+                    </div>
                     <Button
+                        data-tour="launcher-settings"
                         variant="secondary"
                         size="xs"
                         onClick={onOpenSettings}
@@ -203,7 +206,7 @@ export function LauncherApp({
                     </p>
                 </motion.div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-[880px]">
+                <div data-tour="launcher-tools" className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-[880px]">
                     {TOOLS.map((tool, index) => (
                         <motion.button
                             key={tool.id}

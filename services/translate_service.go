@@ -29,14 +29,116 @@ const mdDocSystemPrompt = `你是一位资深软件工程师兼专业技术文�
 // (OpenAI Chat Completions, OpenAI Responses, Anthropic Messages) backed by
 // the shared global AI settings.
 type TranslateService struct {
-	settings     *settings.Store
-	mu           sync.Mutex
-	activeCancel context.CancelFunc
-	activeSeq    uint64
+	settings        *settings.Store
+	mu              sync.Mutex
+	activeCancel    context.CancelFunc
+	activeSeq       uint64
+	optimizeCancel  context.CancelFunc
+	optimizeSeq     uint64
+	docCancels      map[uint64]context.CancelFunc
+	docSeq          uint64
+	bilingualCancel map[uint64]context.CancelFunc
+	bilingualSeq    uint64
 }
 
 func NewTranslateService(store *settings.Store) *TranslateService {
-	return &TranslateService{settings: store}
+	return &TranslateService{
+		settings:        store,
+		docCancels:      make(map[uint64]context.CancelFunc),
+		bilingualCancel: make(map[uint64]context.CancelFunc),
+	}
+}
+
+func (s *TranslateService) registerDocCancel(cancel context.CancelFunc) uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.docCancels == nil {
+		s.docCancels = make(map[uint64]context.CancelFunc)
+	}
+	s.docSeq++
+	s.docCancels[s.docSeq] = cancel
+	return s.docSeq
+}
+
+func (s *TranslateService) clearDocCancel(seq uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.docCancels, seq)
+}
+
+// CancelDocTranspile aborts all currently running Markdown document transpile chunks.
+func (s *TranslateService) CancelDocTranspile() {
+	s.mu.Lock()
+	cancels := make([]context.CancelFunc, 0, len(s.docCancels))
+	for id, fn := range s.docCancels {
+		cancels = append(cancels, fn)
+		delete(s.docCancels, id)
+	}
+	s.mu.Unlock()
+	for _, fn := range cancels {
+		fn()
+	}
+}
+
+func (s *TranslateService) registerBilingualCancel(cancel context.CancelFunc) uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.bilingualCancel == nil {
+		s.bilingualCancel = make(map[uint64]context.CancelFunc)
+	}
+	s.bilingualSeq++
+	s.bilingualCancel[s.bilingualSeq] = cancel
+	return s.bilingualSeq
+}
+
+func (s *TranslateService) clearBilingualCancel(seq uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.bilingualCancel, seq)
+}
+
+// CancelBilingual aborts all currently running virtual bilingual translation batches.
+func (s *TranslateService) CancelBilingual() {
+	s.mu.Lock()
+	cancels := make([]context.CancelFunc, 0, len(s.bilingualCancel))
+	for id, fn := range s.bilingualCancel {
+		cancels = append(cancels, fn)
+		delete(s.bilingualCancel, id)
+	}
+	s.mu.Unlock()
+	for _, fn := range cancels {
+		fn()
+	}
+}
+
+func (s *TranslateService) registerOptimizeCancel(cancel context.CancelFunc) uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.optimizeCancel != nil {
+		s.optimizeCancel()
+	}
+	s.optimizeSeq++
+	s.optimizeCancel = cancel
+	return s.optimizeSeq
+}
+
+func (s *TranslateService) clearOptimizeCancel(seq uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.optimizeSeq == seq {
+		s.optimizeCancel = nil
+	}
+}
+
+// CancelOptimize aborts any currently running Markdown AI optimization request.
+func (s *TranslateService) CancelOptimize() {
+	s.mu.Lock()
+	cancel := s.optimizeCancel
+	s.optimizeCancel = nil
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
 }
 
 func (s *TranslateService) registerActiveCancel(cancel context.CancelFunc) uint64 {
@@ -88,14 +190,18 @@ func (s *TranslateService) TranslateWithMode(text, sourceLang, targetLang, mode 
 			timeout = 35 * time.Second
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
-		if mode != "md_doc_google" {
+		if mode == "md_doc_google" {
+			docSeq := s.registerDocCancel(cancel)
+			defer func() {
+				s.clearDocCancel(docSeq)
+				cancel()
+			}()
+		} else {
 			seq := s.registerActiveCancel(cancel)
 			defer func() {
 				s.clearActiveCancel(seq)
 				cancel()
 			}()
-		} else {
-			defer cancel()
 		}
 		return translate.Google(ctx, text, sourceLang, targetLang)
 	}
@@ -106,16 +212,19 @@ func (s *TranslateService) TranslateWithMode(text, sourceLang, targetLang, mode 
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	// Document transpilation (md_doc) runs multiple section chunks concurrently;
-	// do NOT register it on the single-slot interactive translator cancel handle,
-	// otherwise chunk N+1 immediately cancels chunk N!
-	if mode != "md_doc" {
+	// track them in docCancels so CancelDocTranspile aborts all chunks cleanly.
+	if mode == "md_doc" {
+		docSeq := s.registerDocCancel(cancel)
+		defer func() {
+			s.clearDocCancel(docSeq)
+			cancel()
+		}()
+	} else {
 		seq := s.registerActiveCancel(cancel)
 		defer func() {
 			s.clearActiveCancel(seq)
 			cancel()
 		}()
-	} else {
-		defer cancel()
 	}
 
 	cfg, err := s.settings.Get()
@@ -145,7 +254,11 @@ func (s *TranslateService) TranslateWithMode(text, sourceLang, targetLang, mode 
 // enabled (cutting LLM round-trips ~6x), or sequentially for standard engines.
 func (s *TranslateService) TranslateBatch(texts []string, sourceLang, targetLang string, useAI bool) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
-	defer cancel()
+	bSeq := s.registerBilingualCancel(cancel)
+	defer func() {
+		s.clearBilingualCancel(bSeq)
+		cancel()
+	}()
 
 	if !useAI {
 		out := make([]string, len(texts))
@@ -220,7 +333,11 @@ func (s *TranslateService) OptimizeMarkdown(text, scope string) (translate.Resul
 		return translate.Result{}, fmt.Errorf("没有可优化的 Markdown 内容")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
-	defer cancel()
+	optSeq := s.registerOptimizeCancel(cancel)
+	defer func() {
+		s.clearOptimizeCancel(optSeq)
+		cancel()
+	}()
 
 	cfg, err := s.settings.Get()
 	if err != nil {

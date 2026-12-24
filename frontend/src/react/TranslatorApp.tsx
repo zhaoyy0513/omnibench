@@ -414,7 +414,7 @@ export function TranslatorApp({
                 transition={{ type: "spring", stiffness: 450, damping: 32 }}
                 className="et-glass-card flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border border-[var(--border)] shadow-sm flex-wrap shrink-0"
             >
-                <div className="flex items-center gap-2">
+                <div data-tour="tr-langs" className="flex items-center gap-2">
                     <div className="w-[134px]">
                         <Combobox
                             value={srcLang}
@@ -451,45 +451,47 @@ export function TranslatorApp({
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                    <SegmentedControl<TranslateMode>
-                        id="translator-mode"
-                        value={mode}
-                        onChange={(m) => void handleModeChange(m)}
-                        items={[
-                            {
-                                value: "google",
-                                label: (
-                                    <>
-                                        <Globe className="w-3.5 h-3.5 text-blue-500" />
-                                        <span>Google</span>
-                                    </>
-                                ),
-                                title: "内置 Google 翻译（高速）",
-                            },
-                            {
-                                value: "ai",
-                                label: (
-                                    <>
-                                        <Sparkles className="w-3.5 h-3.5 text-violet-500" />
-                                        <span>AI 直译</span>
-                                    </>
-                                ),
-                                title: "全局 AI 纯文本精准技术翻译",
-                            },
-                            {
-                                value: "ai_polish",
-                                label: (
-                                    <>
-                                        <Wand2 className="w-3.5 h-3.5 text-fuchsia-500" />
-                                        <span>AI 排版</span>
-                                    </>
-                                ),
-                                title: "单次 AI 翻译并自动加粗重点、用反引号包裹代码标识符",
-                            },
-                        ]}
-                    />
+                    <div data-tour="tr-modes" className="flex items-center">
+                        <SegmentedControl<TranslateMode>
+                            id="translator-mode"
+                            value={mode}
+                            onChange={(m) => void handleModeChange(m)}
+                            items={[
+                                {
+                                    value: "google",
+                                    label: (
+                                        <>
+                                            <Globe className="w-3.5 h-3.5 text-blue-500" />
+                                            <span>Google</span>
+                                        </>
+                                    ),
+                                    title: "内置 Google 翻译（高速）",
+                                },
+                                {
+                                    value: "ai",
+                                    label: (
+                                        <>
+                                            <Sparkles className="w-3.5 h-3.5 text-violet-500" />
+                                            <span>AI 直译</span>
+                                        </>
+                                    ),
+                                    title: "全局 AI 纯文本精准技术翻译",
+                                },
+                                {
+                                    value: "ai_polish",
+                                    label: (
+                                        <>
+                                            <Wand2 className="w-3.5 h-3.5 text-fuchsia-500" />
+                                            <span>AI 排版</span>
+                                        </>
+                                    ),
+                                    title: "单次 AI 翻译并自动加粗重点、用反引号包裹代码标识符",
+                                },
+                            ]}
+                        />
+                    </div>
 
-                    <Button variant="ghost" size="xs" onClick={handleOpenAISettings} title="配置全局 AI 模型、协议与 Key">
+                    <Button data-tour="tr-ai-settings" variant="ghost" size="xs" onClick={handleOpenAISettings} title="配置全局 AI 模型、协议与 Key">
                         <Settings className="w-3.5 h-3.5" />
                         <span>AI 设置</span>
                     </Button>
@@ -572,7 +574,7 @@ export function TranslatorApp({
                         className="tr-textarea select-text"
                     />
 
-                    <div className="flex items-center justify-between px-3.5 py-2 border-t border-[var(--border)] shrink-0">
+                    <div data-tour="tr-input-actions" className="flex items-center justify-between px-3.5 py-2 border-t border-[var(--border)] shrink-0">
                         <span className="text-[11px] font-mono text-[var(--text-faint)]">
                             {input.length} 字符
                         </span>
@@ -615,7 +617,7 @@ export function TranslatorApp({
                             </span>
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div data-tour="tr-output-actions" className="flex items-center gap-1 shrink-0">
                             {isPolish && (
                                 <Button
                                     variant="ghost"
@@ -703,7 +705,7 @@ export function TranslatorApp({
                         </AnimatePresence>
                     </div>
 
-                    <div className="flex items-center justify-between px-3.5 py-2 border-t border-[var(--border)] shrink-0">
+                    <div data-tour="tr-input-actions" className="flex items-center justify-between px-3.5 py-2 border-t border-[var(--border)] shrink-0">
                         <span className="text-[11px] font-mono text-[var(--text-faint)]">
                             {latencyMeta}
                         </span>

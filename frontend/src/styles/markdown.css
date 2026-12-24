@@ -850,10 +850,28 @@ body.md-immersive-active .md-paper {
     transition: transform 0.2s cubic-bezier(0.2, 0.85, 0.2, 1), opacity 0.16s ease;
 }
 .md-immersive-dock-zone:hover .md-dock-panel-wrap,
-.md-immersive-dock-zone.is-open .md-dock-panel-wrap {
+.md-immersive-dock-zone.is-open .md-dock-panel-wrap,
+.md-immersive-dock-zone.tour-pin-open .md-dock-panel-wrap {
     opacity: 1;
     pointer-events: auto;
     transform: translateY(0) scale(1);
+}
+/* Lift the entire immersive dock above driver.js dark overlay while touring its menu groups */
+.md-immersive-dock-zone.tour-pin-open {
+    z-index: 100002 !important;
+}
+.md-immersive-dock-zone.tour-pin-open .md-dock-panel-wrap {
+    transition: none !important;
+}
+.md-dock-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-radius: 10px;
+}
+.md-immersive-dock-zone.tour-pin-open .driver-active-element {
+    box-shadow: 0 0 0 2px var(--accent), 0 6px 20px rgba(37, 99, 235, 0.28) !important;
+    border-radius: 10px;
 }
 
 /* Solid opaque compact menu fanning upward above the circular orb */
@@ -1115,6 +1133,21 @@ body.has-bg .md-toolbar {
     color: #ffffff;
     background: linear-gradient(135deg, #4f46e5, #7c3aed);
     border-color: #4f46e5;
+}
+.md-fmt-btn-ai.is-running,
+:root[data-theme="light"] .md-fmt-btn-ai.is-running {
+    color: #ffffff;
+    background: #dc2626;
+    border-color: #dc2626;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(220, 38, 38, 0.32);
+}
+.md-fmt-btn-ai.is-running:hover,
+:root[data-theme="light"] .md-fmt-btn-ai.is-running:hover {
+    color: #ffffff;
+    background: #b91c1c;
+    border-color: #b91c1c;
+    box-shadow: 0 2px 12px rgba(185, 28, 28, 0.42);
 }
 .md-ctx-ai-item {
     color: #c4b5fd !important;

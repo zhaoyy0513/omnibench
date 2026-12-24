@@ -19,35 +19,36 @@ import {
     type ProjectDraftInput,
 } from "../ui/fun-validator";
 import { updateNavBadges } from "./sidebar";
+import { maybeStartOnboarding } from "../ui/onboarding";
 
 const PROJECT_PLACEHOLDERS: Record<
     string,
     { name: string; path: string; image: string; preBuild: string; buildArgs: string }
 > = {
     java: {
-        name: "例如 rcs-error",
-        path: "D:\\workplace\\java\\rcs-error",
-        image: "rcs-error:latest",
+        name: "例如 order-service",
+        path: "C:\\projects\\order-service",
+        image: "order-service:latest",
         preBuild: "mvn clean package -DskipTests",
-        buildArgs: "JAR_FILE=rcs-error-1.0.2.jar",
+        buildArgs: "JAR_FILE=order-service-1.0.0.jar",
     },
     python: {
-        name: "例如 tps-simulator",
-        path: "D:\\workplace\\python\\tps-simulator",
-        image: "prime/tps-simulator:latest",
+        name: "例如 data-worker",
+        path: "C:\\projects\\data-worker",
+        image: "my-org/data-worker:latest",
         preBuild: "",
         buildArgs: "PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple",
     },
     node: {
-        name: "例如 admin-portal",
-        path: "D:\\workplace\\node\\admin-portal",
-        image: "admin-portal:latest",
+        name: "例如 web-portal",
+        path: "C:\\projects\\web-portal",
+        image: "web-portal:latest",
         preBuild: "npm run build",
         buildArgs: "NODE_ENV=production",
     },
     generic: {
         name: "例如 my-service",
-        path: "D:\\workplace\\my-service",
+        path: "C:\\projects\\my-service",
         image: "my-service:latest",
         preBuild: "",
         buildArgs: "",
@@ -290,7 +291,7 @@ function applyProjectAutoFix(fieldId: string, fixedValue: string) {
     el.focus();
 }
 
-function openAddProjectModal() {
+export function openAddProjectModal(skipAutoTour = false) {
     hideFunPreBuildAlert();
     clearFieldInvalidHighlights();
     byId("project-modal-title").textContent = "新建构建与发布流水线";
@@ -307,6 +308,9 @@ function openAddProjectModal() {
     byId("project-form-error").classList.add("hidden");
     byId("project-modal").classList.remove("hidden");
     byId<HTMLInputElement>("p-name").focus();
+    if (!skipAutoTour) {
+        maybeStartOnboarding("deploy_project_modal", { delayMs: 280, allowOverModal: true });
+    }
 }
 
 function openEditProjectModal(p: Project) {
@@ -339,7 +343,7 @@ export function closeProjectModal() {
 }
 
 export function initProjectsView() {
-    byId("btn-add-project").addEventListener("click", openAddProjectModal);
+    byId("btn-add-project").addEventListener("click", () => openAddProjectModal());
     byId("btn-cancel-project").addEventListener("click", closeProjectModal);
     byId("p-kind").addEventListener("change", syncProjectKindUI);
 

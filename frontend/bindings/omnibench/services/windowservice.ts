@@ -40,6 +40,15 @@ export function OpenTool(tool: string): $CancellablePromise<void> {
 }
 
 /**
+ * OpenToolMaximized opens (or focuses) the requested window ("launcher" | "deploy" |
+ * "markdown" | "translator") and maximizes it so interactive onboarding tours have
+ * full, spacious screen real estate.
+ */
+export function OpenToolMaximized(tool: string): $CancellablePromise<void> {
+    return $Call.ByID(2809851264, tool);
+}
+
+/**
  * QuitApp exits OmniBench completely, closing all open windows.
  */
 export function QuitApp(remember: boolean): $CancellablePromise<void> {

@@ -158,6 +158,38 @@ func (w *WindowService) FocusLauncher() {
 	}
 }
 
+// OpenToolMaximized opens (or focuses) the requested window ("launcher" | "deploy" |
+// "markdown" | "translator") and maximizes it so interactive onboarding tours have
+// full, spacious screen real estate.
+func (w *WindowService) OpenToolMaximized(tool string) error {
+	if tool == "launcher" {
+		w.mu.Lock()
+		win := w.windows["launcher"]
+		w.mu.Unlock()
+		if win != nil {
+			win.Show()
+			win.UnMinimise()
+			win.Maximise()
+			win.Focus()
+		}
+		return nil
+	}
+
+	if err := w.OpenTool(tool); err != nil {
+		return err
+	}
+	w.mu.Lock()
+	win := w.windows[tool]
+	w.mu.Unlock()
+	if win != nil {
+		win.Show()
+		win.UnMinimise()
+		win.Maximise()
+		win.Focus()
+	}
+	return nil
+}
+
 // HideLauncherToTray hides the main launcher window from the taskbar while
 // keeping open tool windows and the system tray icon active.
 func (w *WindowService) HideLauncherToTray(remember bool) error {
