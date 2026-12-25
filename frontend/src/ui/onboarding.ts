@@ -7,7 +7,7 @@ import { driver, type DriveStep, type Driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { WindowService } from "../../bindings/omnibench/services";
 
-export type OnboardingWindow = "launcher" | "deploy" | "markdown" | "translator";
+export type OnboardingWindow = "launcher" | "deploy" | "markdown" | "translator" | "git";
 
 export type OnboardingTourId =
     | "launcher"
@@ -20,7 +20,11 @@ export type OnboardingTourId =
     | "markdown_sidebar"
     | "markdown_editor_ai"
     | "markdown_immersive"
-    | "translator";
+    | "translator"
+    | "git_overview"
+    | "git_timeline"
+    | "git_staging"
+    | "git_submodules";
 
 export interface OnboardingTourMeta {
     id: OnboardingTourId;
@@ -115,6 +119,35 @@ export const ONBOARDING_TOURS: OnboardingTourMeta[] = [
         title: "技术翻译器完整指引",
         desc: "语言选择与互换、Google/AI 直译/AI 排版三模式、AI 模型切换感知、随时停止与双模式复制",
     },
+    // 5. Git Workbench (4 granular beginner tours)
+    {
+        id: "git_overview",
+        window: "git",
+        group: "Git 仓库总控台 (Git)",
+        title: "总控台、克隆仓库与左侧拓扑树",
+        desc: "认识左侧「仓库/历史」双栏、克隆远程地址、扫描工作区、5 种父子仓徽章、多仓看板与 AI 周报",
+    },
+    {
+        id: "git_timeline",
+        window: "git",
+        group: "Git 仓库总控台 (Git)",
+        title: "提交时间线、Diff 详情与快捷切分支",
+        desc: "掌握 Ctrl+B 秒切/新建本地与远程分支、彩色分支泳道图、子仓指针标记与 AI 提交解读",
+    },
+    {
+        id: "git_staging",
+        window: "git",
+        group: "Git 仓库总控台 (Git)",
+        title: "变更暂存、Stash 与 AI 写 Commit",
+        desc: "手把手教你暂存/取消暂存/丢弃文件、使用 Stash 暂存箱，以及用全局 AI 自动生成规范提交说明",
+    },
+    {
+        id: "git_submodules",
+        window: "git",
+        group: "Git 仓库总控台 (Git)",
+        title: "子仓库指针同步与按 Hash 批量拉取",
+        desc: "讲清父仓 Pull 与子仓偏移原理、一键「Pull + 同步子仓」、Pin 新指针，以及粘贴服务清单按 Hash 批量拉取",
+    },
 ];
 
 const STORAGE_KEY = "omnibench:onboarding-done-v2";
@@ -128,7 +161,13 @@ let pendingTryItAction: (() => void) | null = null;
 
 export function getCurrentOnboardingWindow(): OnboardingWindow {
     const raw = (document.body.dataset.tool || "").trim();
-    if (raw === "launcher" || raw === "deploy" || raw === "markdown" || raw === "translator") {
+    if (
+        raw === "launcher" ||
+        raw === "deploy" ||
+        raw === "markdown" ||
+        raw === "translator" ||
+        raw === "git"
+    ) {
         return raw;
     }
     return "deploy";
@@ -1001,6 +1040,120 @@ function buildSteps(tourId: OnboardingTourId): DriveStep[] {
                             "在「AI 排版」模式下，你可以点「看源码 / 看排版」切换视图，还能分别一键「复制纯文本」（自动去掉星号反引号）或「复制 Markdown」（保留格式直接贴 Jira/GitHub/飞书）！",
                         side: "bottom",
                         align: "end",
+                    },
+                },
+            ];
+
+        case "git_overview":
+            return [
+                {
+                    popover: {
+                        title: "欢迎使用 OmniBench · Git 仓库总控台 👋",
+                        description:
+                            "直接读取本机项目目录（零拷贝、100% 兼容系统 SSH 与凭证管理），启动时直接从缓存秒开，不会自动耗时全量扫描。下面 4 步带你快速上手！",
+                    },
+                },
+                {
+                    element: '[data-tour="git-sidebar-actions"]',
+                    popover: {
+                        title: "1. 添加或克隆仓库的 5 个入口",
+                        description:
+                            "①「克隆」输入远程 HTTPS/SSH 地址拉取新仓库（自动递归子仓，单仓会自动跳过无副作用）；②「扫描目录」选一个总文件夹自动发现全部父/子仓；③「+ 单仓」添加单个文件夹；④ 向上箭头可一键从 Deploy 流水线导入；⑤ 最右侧刷新图标由你主动触发全量重扫。",
+                        side: "right",
+                        align: "start",
+                    },
+                },
+                {
+                    element: '[data-tour="git-sidebar-tabs"]',
+                    popover: {
+                        title: "2. 仓库树 vs 最近历史（随时来回切换）",
+                        description:
+                            "「仓库」标签按父子层级展示所有仓库（自动标注 父 / SUB / 嵌套 / WT 徽章），右键任意仓库可置顶 (Pin)、快速切分支或单独刷新该仓；「历史」标签自动记住最近看过的 15 个仓库，点一下秒切回去！",
+                        side: "right",
+                        align: "start",
+                    },
+                },
+                {
+                    element: '[data-tour="git-overview"]',
+                    popover: {
+                        title: "3. 多仓总览看板、按 Hash 拉取与 AI 周报",
+                        description:
+                            "这里汇总所有仓库的状态，支持「全部 Fetch」、「一键安全 Pull（自动跳过脏仓）」、「📋 按 Hash 清单拉取」（粘贴远端服务表批量对齐版本）以及「✨ AI 周报 / PR 总结」。点击任意仓库即可进入时间线和提交操作！",
+                        side: "left",
+                        align: "start",
+                    },
+                },
+            ];
+
+        case "git_timeline":
+            return [
+                {
+                    popover: {
+                        title: "提交时间线 & 快捷切分支引导",
+                        description:
+                            "点进任意仓库后，默认进入提交时间线视图，既能直观看到分支合并历史，也能一键切换/新建分支。",
+                    },
+                },
+                {
+                    element: '[data-tour="git-repo-actions"]',
+                    popover: {
+                        title: "1. 顶部快捷操作栏（Ctrl+B 秒切分支）",
+                        description:
+                            "左侧支持一键「← 返回上一个仓库」；点击分支按钮或按 Ctrl+B 可搜索切换本地/远程分支，或在顶部框里直接输入新分支名按 Enter 秒建！右侧提供 Fetch、Pull、Push，父仓库还会额外显示「Pull + 同步子仓」按钮。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+                {
+                    element: '[data-tour="git-timeline"]',
+                    popover: {
+                        title: "2. 彩色分支时间线 & 右侧提交详情",
+                        description:
+                            "左侧用彩色泳道展示分支与合并线，标注 HEAD / 分支 / Tag 和「🔗 子仓指针」变动；点击任意提交，右侧会立刻展开改动文件列表与彩色 Diff，还能点「✨ AI 解读」看懂复杂提交，或「切新分支」从历史节点拉出新分支。",
+                        side: "top",
+                        align: "center",
+                    },
+                },
+            ];
+
+        case "git_staging":
+            return [
+                {
+                    popover: {
+                        title: "变更暂存、Stash 与 AI 写 Commit 引导",
+                        description:
+                            "不用再背 git add / git reset / git stash 命令，所有提交前的准备工作都在这一页可视化完成！",
+                    },
+                },
+                {
+                    element: '[data-tour="git-staging"]',
+                    popover: {
+                        title: "暂存区、Stash 暂存箱与 AI 自动写提交说明",
+                        description:
+                            "左上「已暂存」是即将提交的文件，左下「未暂存」可悬停点 + 暂存或 ↩ 丢弃改动；点「Stash」可以把半成品改动临时存起来去切分支。下方点「✨ AI 生成 Commit」会自动读 Diff 生成规范提交信息，最后点「提交」或「提交并推送」即可！",
+                        side: "top",
+                        align: "center",
+                    },
+                },
+            ];
+
+        case "git_submodules":
+            return [
+                {
+                    popover: {
+                        title: "子仓库指针 Pin & 按 Hash 批量拉取引导",
+                        description:
+                            "专门解决父子 Submodule 仓库最头疼的「指针偏移」和「对齐远端测试环境版本」问题！",
+                    },
+                },
+                {
+                    element: '[data-tour="git-submodules"]',
+                    popover: {
+                        title: "告别难记的 submodule 命令",
+                        description:
+                            "① 顶部「父仓 Pull + 递归同步子仓」一步拉取父仓并把所有子仓切到最新指针；② 表格里可清晰对比每个子仓「当前 Commit」与「父仓锁定 Pin」，支持单点「Pin 新指针到父仓」、「对齐父仓」或「# 按 Hash 拉取」；③ 点「📋 粘贴清单按 Hash 拉取」可直接粘贴远端服务表，用本地或 AI 解析后批量按 Hash 拉取对齐！",
+                        side: "top",
+                        align: "center",
                     },
                 },
             ];

@@ -104,3 +104,25 @@ export function launchConfetti(originX?: number, originY?: number) {
 
     requestAnimationFrame(tick);
 }
+
+/**
+ * Brief crimson edge pulse + gentle workbench shake on build/deploy failure (🚨).
+ * Respects prefers-reduced-motion.
+ */
+export function launchErrorPulse() {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    const overlay = document.createElement("div");
+    overlay.className = "wb-error-pulse-overlay";
+    document.body.appendChild(overlay);
+    window.setTimeout(() => overlay.remove(), 700);
+
+    const wb = document.getElementById("workbench");
+    if (wb && !wb.classList.contains("hidden")) {
+        wb.classList.remove("wb-shake");
+        // Force reflow so rapid consecutive failures re-trigger the animation
+        void wb.offsetWidth;
+        wb.classList.add("wb-shake");
+        window.setTimeout(() => wb.classList.remove("wb-shake"), 420);
+    }
+}

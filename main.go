@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 
+	"omnibench/internal/gitops"
 	"omnibench/internal/project"
 	"omnibench/internal/settings"
 	"omnibench/internal/target"
@@ -31,6 +32,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	gitStore, err := gitops.NewStore()
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	targetService := services.NewTargetService(targetStore)
 	dockerService := services.NewDockerService(targetStore)
@@ -42,13 +47,15 @@ func main() {
 		settingsStore.Relocate(newDir)
 		targetStore.Relocate(newDir)
 		projectStore.Relocate(newDir)
+		gitStore.Relocate(newDir)
 	})
 	translateService := services.NewTranslateService(settingsStore)
+	gitService := services.NewGitService(gitStore, projectStore, settingsStore)
 	windowService := services.NewWindowService(settingsStore)
 
 	app := application.New(application.Options{
 		Name:        "OmniBench",
-		Description: "All-in-One Productivity Workspace · Deploy / Markdown / Translator",
+		Description: "All-in-One Productivity Workspace · Deploy / Markdown / Translator / Git",
 		Icon:        appIcon,
 		Services: []application.Service{
 			application.NewService(targetService),
@@ -58,6 +65,7 @@ func main() {
 			application.NewService(buildService),
 			application.NewService(settingsService),
 			application.NewService(translateService),
+			application.NewService(gitService),
 			application.NewService(windowService),
 		},
 		Assets: application.AssetOptions{
@@ -93,6 +101,9 @@ func main() {
 	})
 	trayMenu.Add("技术翻译器").OnClick(func(_ *application.Context) {
 		_ = windowService.OpenTool("translator")
+	})
+	trayMenu.Add("Git 仓库总控台").OnClick(func(_ *application.Context) {
+		_ = windowService.OpenTool("git")
 	})
 	trayMenu.AddSeparator()
 	trayMenu.Add("彻底退出 OmniBench").OnClick(func(_ *application.Context) {

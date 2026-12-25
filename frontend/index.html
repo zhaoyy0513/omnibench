@@ -13,6 +13,9 @@
 <!-- ==================== 1. STANDALONE TRANSLATOR WINDOW (/?tool=translator, React + Motion) ==================== -->
 <div id="translator-shell" class="hidden"></div>
 
+<!-- ==================== 2. STANDALONE GIT WORKBENCH WINDOW (/?tool=git, React + Motion) ==================== -->
+<div id="git-shell" class="hidden"></div>
+
 <div id="app-shell" class="app-shell hidden">
     <!-- ==================== STRICT 100vh CONTAINED SIDEBAR ==================== -->
     <aside class="sidebar">
@@ -101,24 +104,37 @@
     <div id="workspace-split" class="workspace-split">
         <div class="views-host">
 
-            <!-- Top Global Server Switcher Bar (visible on Containers & Images) -->
+            <!-- Top Global Bar (visible on ALL Deploy views: Server Switcher on Containers/Images, Module Pill on Pipelines/Nodes) -->
             <div id="global-context-bar" class="context-bar">
                 <div class="context-bar-left">
-                    <button id="switcher-trigger" class="switcher-trigger" type="button" title="点击搜索切换任意服务器节点 (快捷键 Ctrl+K)">
-                        <span id="switcher-cur-dot" class="target-dot online"></span>
-                        <span id="switcher-cur-name" class="switcher-trigger-name">本机 Docker</span>
-                        <span id="switcher-cur-proto" class="proto-tag proto-local">LOCAL</span>
-                        <span class="switcher-kbd">Ctrl+K ▾</span>
-                    </button>
-                    <div id="pinned-pills" class="pinned-pills"></div>
+                    <div id="context-bar-server-group" class="context-bar-server-group">
+                        <button id="switcher-trigger" class="switcher-trigger" type="button" title="点击搜索切换任意服务器节点 (快捷键 Ctrl+K)">
+                            <span id="switcher-cur-dot" class="target-dot online"></span>
+                            <span id="switcher-cur-name" class="switcher-trigger-name">本机 Docker</span>
+                            <span id="switcher-cur-proto" class="proto-tag proto-local">LOCAL</span>
+                            <span class="switcher-kbd">Ctrl+K ▾</span>
+                        </button>
+                        <div id="pinned-pills" class="pinned-pills"></div>
+                    </div>
+                    <div id="context-bar-module-pill" class="context-bar-module-pill hidden">
+                        <span class="context-module-dot"></span>
+                        <span id="context-bar-module-name" class="context-module-name">构建与发布流水线</span>
+                        <span id="context-bar-module-sub" class="context-module-sub">本机预打包 · 多节点并发构建 · 无损替换</span>
+                    </div>
                 </div>
-                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                <div class="context-bar-right">
                     <span id="context-host-hint" class="status-meta">Local Docker Engine</span>
-                    <button id="btn-random-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机获取一张新动漫壁纸并预览，满意后再替换">
-                        🎲 换壁纸
+                    <button id="btn-random-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机获取一张新壁纸并预览，满意后再替换">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg>
+                        <span>换壁纸</span>
                     </button>
                     <button id="btn-peek-wallpaper" class="btn btn-ghost btn-xs peek-wallpaper-btn" type="button" title="暂时隐去面板欣赏完整壁纸（再次点击恢复）">
-                        👁 赏图
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                        <span>赏图</span>
+                    </button>
+                    <button id="btn-topbar-settings" class="btn btn-ghost btn-xs" type="button" title="偏好设置（AI / 主题 / 壁纸 / 新手引导）">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        <span>偏好设置</span>
                     </button>
                 </div>
 
@@ -392,7 +408,16 @@
                             <span id="md-dirty-dot" class="md-dirty-dot hidden" title="有未保存的修改"></span>
                             <span id="md-file-name" class="md-file-name">未命名笔记.md</span>
                         </div>
-                        <span id="md-stats-pill" class="md-stats-pill">0 字 · 0 行</span>
+                        <div class="md-toolbar-right">
+                            <span id="md-stats-pill" class="md-stats-pill">0 字 · 0 行</span>
+                            <button id="md-btn-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机换壁纸">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg>
+                            </button>
+                            <button id="md-btn-settings" class="btn btn-ghost btn-xs" type="button" title="偏好设置（AI / 主题 / 壁纸 / 新手引导）">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                <span>偏好设置</span>
+                            </button>
+                        </div>
                     </div>
                     <div class="md-toolbar-actions">
                         <div class="md-toolbar-left">
@@ -631,6 +656,7 @@
             <div class="wb-tabbar">
                 <div id="wb-tabs" class="wb-tabs"></div>
                 <div class="wb-controls">
+                    <button id="wb-btn-maximize" class="wb-btn" type="button" title="占满右侧工作区全屏显示（不影响左侧导航栏）">⤢ 全屏</button>
                     <button id="wb-btn-dock" class="wb-btn" type="button" title="切换底部停靠 / 右侧分屏">◨ 分屏</button>
                     <button id="wb-btn-minimize" class="wb-btn" type="button" title="收起工作台">⌄ 收起</button>
                     <button id="wb-btn-close-all" class="wb-btn" type="button" title="关闭全部工作台标签">关闭全部</button>

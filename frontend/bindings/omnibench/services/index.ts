@@ -3,6 +3,7 @@
 
 import * as BuildService from "./buildservice.js";
 import * as DockerService from "./dockerservice.js";
+import * as GitService from "./gitservice.js";
 import * as ProjectService from "./projectservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as TargetService from "./targetservice.js";
@@ -12,6 +13,7 @@ import * as WindowService from "./windowservice.js";
 export {
     BuildService,
     DockerService,
+    GitService,
     ProjectService,
     SettingsService,
     TargetService,

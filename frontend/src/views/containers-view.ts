@@ -35,6 +35,7 @@ let containerReqSeq = 0;
 let slowHintTimer: ReturnType<typeof setTimeout> | undefined;
 let containerStatusSort: "none" | "running-first" | "stopped-first" = "none";
 const selectedContainerIds = new Set<string>();
+const inFlightContainerOps = new Set<string>();
 let selectedContainerTargetId = "";
 
 function syncContainerBatchUI(visible: Container[]) {
@@ -411,7 +412,9 @@ function makeIconBtn(svg: string, title: string, cls: string, onClick: () => voi
 
 function buildActionIcons(c: Container): HTMLElement {
     const bar = document.createElement("div");
-    bar.className = "action-bar";
+    const opKey = `${state.activeTargetId}:${c.ID}`;
+    const isBusy = inFlightContainerOps.has(opKey);
+    bar.className = isBusy ? "action-bar is-busy" : "action-bar";
     const running = c.State.toLowerCase() === "running";
 
     const stopTitle = c.isSwarm
@@ -487,10 +490,24 @@ function buildActionIcons(c: Container): HTMLElement {
         ),
     );
 
+    if (isBusy) {
+        bar.querySelectorAll("button").forEach((b) => {
+            b.disabled = true;
+        });
+    }
+
     return bar;
 }
 
 async function runContainerAction(c: Container, action: string) {
+    const opKey = `${state.activeTargetId}:${c.ID}`;
+    if (inFlightContainerOps.has(opKey)) {
+        showToast(`容器「${c.Names}」正在执行操作，请稍候…`);
+        return;
+    }
+    inFlightContainerOps.add(opKey);
+    renderContainers();
+
     if (c.isSwarm && action === "restart") {
         showToast(`正在滚动更新 Swarm 服务「${c.swarmService}」…`);
     }
@@ -512,6 +529,9 @@ async function runContainerAction(c: Container, action: string) {
         await refreshContainers({ silent: true });
     } catch (err) {
         showToast(describeError(err), "error");
+    } finally {
+        inFlightContainerOps.delete(opKey);
+        renderContainers();
     }
 }
 

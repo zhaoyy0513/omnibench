@@ -9,6 +9,7 @@ import "./styles/components.css";
 import "./styles/markdown.css";
 import "./styles/launcher.css";
 import "./styles/translator.css";
+import "./styles/git.css";
 
 import { WindowService } from "../bindings/omnibench/services";
 import { restoreTargetSnapshot, state, type ViewName } from "./state";
@@ -119,6 +120,26 @@ async function boot() {
         return;
     }
 
+    // 2b. Standalone Git Workbench Window (React + Tailwind + Motion)
+    if (toolMode === "git") {
+        wireCommonEscape([]);
+        const host = byId("git-shell");
+        host.classList.remove("hidden");
+        const { mountGitApp } = await import("./react/mount");
+        mountGitApp(host, {
+            onOpenSettings: () => openSettingsAt("general"),
+            onOpenWallpaper: openRandomWallpaperModal,
+        });
+        await loadSettings();
+        const hadPending = initOnboardingWindowBridge("git", (tourId) => {
+            window.dispatchEvent(new CustomEvent("omnibench:git-tour-nav", { detail: tourId }));
+        });
+        if (!hadPending) {
+            maybeStartOnboarding("git_overview", { delayMs: 600 });
+        }
+        return;
+    }
+
     // 3. Standalone Markdown Studio Window (Lazy loads only Markdown + Mermaid)
     if (toolMode === "markdown") {
         document.body.classList.add("tool-standalone-markdown");
@@ -196,6 +217,7 @@ async function boot() {
     };
 
     const switchView = (view: ViewName) => {
+        workbench.unmaximizeWorkbench();
         state.activeView = view;
         const views: Array<{ name: ViewName; navId: string; paneId: string }> = [
             { name: "containers", navId: "nav-containers", paneId: "view-containers" },
@@ -208,10 +230,23 @@ async function boot() {
             document.getElementById(v.navId)?.classList.toggle("active", active);
             byId(v.paneId).classList.toggle("hidden", !active);
         }
-        byId("global-context-bar").classList.toggle(
-            "hidden",
-            view !== "containers" && view !== "images",
-        );
+        const isServerScope = view === "containers" || view === "images";
+        byId("global-context-bar").classList.remove("hidden");
+        document.getElementById("context-bar-server-group")?.classList.toggle("hidden", !isServerScope);
+        document.getElementById("context-host-hint")?.classList.toggle("hidden", !isServerScope);
+        const modPill = document.getElementById("context-bar-module-pill");
+        modPill?.classList.toggle("hidden", isServerScope);
+        if (!isServerScope) {
+            const nameEl = document.getElementById("context-bar-module-name");
+            const subEl = document.getElementById("context-bar-module-sub");
+            if (view === "projects") {
+                if (nameEl) nameEl.textContent = "构建与发布流水线";
+                if (subEl) subEl.textContent = "本机预打包 · 多节点并发构建 · 无损替换";
+            } else {
+                if (nameEl) nameEl.textContent = "服务器节点管理";
+                if (subEl) subEl.textContent = "SSH / TCP 2375 节点池与批量巡检";
+            }
+        }
 
         if (view === "containers") {
             void containersView.refreshContainers({

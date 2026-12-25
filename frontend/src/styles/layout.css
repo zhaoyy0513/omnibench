@@ -517,6 +517,47 @@ body.peek-wallpaper .peek-wallpaper-btn {
     min-width: 0;
     flex: 1;
 }
+.context-bar-server-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+.context-bar-module-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    overflow: hidden;
+}
+.context-module-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+    flex-shrink: 0;
+}
+.context-module-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+}
+.context-module-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.context-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+}
 
 .switcher-trigger {
     display: inline-flex;
@@ -855,6 +896,20 @@ body.peek-wallpaper .peek-wallpaper-btn {
 
 .workbench.minimized {
     display: none !important;
+}
+
+.workspace-split.wb-maximized .views-host {
+    display: none;
+}
+
+.workspace-split.wb-maximized .workbench {
+    flex: 1 1 auto;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    max-height: none !important;
+    border-top: none;
+    border-left: none;
 }
 
 /* Floating Bottom-Right Resume Pill when Deploy Workbench is minimized */

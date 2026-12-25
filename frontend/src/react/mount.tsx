@@ -2,6 +2,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MotionConfig } from "motion/react";
 import { LauncherApp, type LauncherAppProps } from "./LauncherApp";
 import { TranslatorApp, type TranslatorAppProps } from "./TranslatorApp";
+import { GitApp, type GitAppProps } from "./git/GitApp";
 import { AISettingsPanel } from "./AISettingsPanel";
 import { AIModelPickerModal, type PickAIModelOptions } from "./AIModelPickerModal";
 
@@ -17,6 +18,14 @@ export function mountTranslatorApp(host: HTMLElement, props: TranslatorAppProps)
     createRoot(host).render(
         <MotionConfig reducedMotion="user">
             <TranslatorApp {...props} />
+        </MotionConfig>,
+    );
+}
+
+export function mountGitApp(host: HTMLElement, props: GitAppProps) {
+    createRoot(host).render(
+        <MotionConfig reducedMotion="user">
+            <GitApp {...props} />
         </MotionConfig>,
     );
 }

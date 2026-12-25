@@ -25,6 +25,7 @@ import { DockerBuildlog, DockerLog, DockerTerm } from "../../bindings/events";
 import { applyDockPosition, displayTargetName, state } from "../state";
 import { byId, copyText, describeError, escapeAttr, escapeHtml } from "../utils";
 import { showToast } from "./toast-confirm";
+import { launchConfetti, launchErrorPulse } from "./confetti";
 import { pickPlayfulEmojiForBackendError, showFunPreBuildAlert } from "./fun-validator";
 
 export type TabKind = "logs" | "exec" | "build" | "task";
@@ -50,18 +51,197 @@ interface WorkbenchTab {
     paused?: boolean;
     pauseBuffer?: string[];
     shell?: string;
+    projectId?: string;
+    taskKey?: string;
     project?: Project;
     showPostBuild?: boolean;
+    postBuildBusy?: boolean;
+    postBuildAction?: "replace" | "run";
+    postBuildBusyLabel?: string;
+    selectedReplaceTarget?: string;
     onDoneCallback?: () => void;
 }
 
 const tabs = new Map<string, WorkbenchTab>();
+const activityListeners = new Set<() => void>();
 let activeTabId: string | null = null;
 let isMinimized = false;
-let onNavigateContainers: (() => Promise<void>) | null = null;
+let isMaximized = false;
 
-export function setWorkbenchCallbacks(cb: { onContainersChanged: () => Promise<void> }) {
-    onNavigateContainers = cb.onContainersChanged;
+export function onWorkbenchActivityChange(cb: () => void): () => void {
+    activityListeners.add(cb);
+    return () => {
+        activityListeners.delete(cb);
+    };
+}
+
+function notifyActivityChange() {
+    for (const cb of activityListeners) {
+        try {
+            cb();
+        } catch {
+            // Keep other listeners running
+        }
+    }
+}
+
+export function getRunningBuildTargetsForProject(projectId: string): Set<string> {
+    const out = new Set<string>();
+    for (const tab of tabs.values()) {
+        if (tab.kind === "build" && tab.status === "running" && tab.projectId === projectId) {
+            out.add(tab.targetId);
+        }
+    }
+    return out;
+}
+
+function focusExistingTab(tab: WorkbenchTab, toastMsg: string) {
+    showWorkbench();
+    activateTab(tab.id);
+    requestAnimationFrame(() => {
+        const host = document.getElementById("wb-tabs");
+        if (!host) return;
+        const activeEl = host.querySelector<HTMLElement>(".wb-tab.active");
+        if (!activeEl) return;
+        activeEl.classList.remove("wb-tab-pulse");
+        void activeEl.offsetWidth;
+        activeEl.classList.add("wb-tab-pulse");
+        window.setTimeout(() => activeEl.classList.remove("wb-tab-pulse"), 700);
+    });
+    showToast(toastMsg, "neutral");
+}
+export function setWorkbenchCallbacks(_cb: { onContainersChanged: () => Promise<void> }) {
+    // Kept for API compatibility; build/replace/run completion now jumps directly to the
+    // corresponding build tab instead of forcing navigation away to the containers view.
+}
+
+function getTargetName(targetId: string): string {
+    return displayTargetName(state.targets.find((t) => t.id === targetId));
+}
+
+function getNotifyStack(): HTMLDivElement {
+    let stack = document.getElementById("wb-notify-stack") as HTMLDivElement | null;
+    if (!stack) {
+        stack = document.createElement("div");
+        stack.id = "wb-notify-stack";
+        stack.className = "wb-notify-stack";
+        document.body.appendChild(stack);
+    }
+    return stack;
+}
+
+function notifyDeployOutcome(opts: {
+    tabId: string;
+    kind: "success" | "error";
+    serverName: string;
+    pipelineName: string;
+    headline: string;
+    detail?: string;
+}) {
+    const stack = getNotifyStack();
+    const card = document.createElement("div");
+    card.className = `wb-notify-card is-${opts.kind}`;
+    card.setAttribute("role", opts.kind === "error" ? "alert" : "status");
+
+    const icon = document.createElement("div");
+    icon.className = "wb-notify-icon";
+    icon.textContent = opts.kind === "success" ? "🎉" : "🚨";
+
+    const body = document.createElement("div");
+    body.className = "wb-notify-body";
+
+    const meta = document.createElement("div");
+    meta.className = "wb-notify-meta";
+
+    const srv = document.createElement("span");
+    srv.className = "wb-notify-server";
+    srv.textContent = opts.serverName || "未知服务器";
+    srv.title = srv.textContent;
+
+    const pipe = document.createElement("span");
+    pipe.className = "wb-notify-pipeline";
+    pipe.textContent = opts.pipelineName || "构建流水线";
+    pipe.title = pipe.textContent;
+    meta.append(srv, pipe);
+
+    const head = document.createElement("div");
+    head.className = "wb-notify-headline";
+    head.textContent = opts.headline;
+
+    body.append(meta, head);
+
+    if (opts.detail) {
+        const detail = document.createElement("div");
+        detail.className = "wb-notify-detail";
+        detail.textContent = opts.detail;
+        detail.title = opts.detail;
+        body.appendChild(detail);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "wb-notify-actions";
+    const viewBtn = document.createElement("button");
+    viewBtn.type = "button";
+    viewBtn.className = "wb-notify-link";
+    viewBtn.textContent = "查看日志 →";
+    const jumpToTab = () => {
+        if (tabs.has(opts.tabId)) {
+            showWorkbench();
+            activateTab(opts.tabId);
+        }
+    };
+    viewBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        jumpToTab();
+    });
+    actions.appendChild(viewBtn);
+    body.appendChild(actions);
+
+    let dismissTimer: number | null = null;
+    const removeCard = () => {
+        if (dismissTimer !== null) {
+            window.clearTimeout(dismissTimer);
+            dismissTimer = null;
+        }
+        if (!card.isConnected || card.classList.contains("is-leaving")) return;
+        card.classList.add("is-leaving");
+        window.setTimeout(() => card.remove(), 180);
+    };
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "wb-notify-close";
+    closeBtn.textContent = "✕";
+    closeBtn.title = "关闭提示";
+    closeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        removeCard();
+    });
+
+    card.addEventListener("click", jumpToTab);
+    card.append(icon, body, closeBtn);
+    stack.prepend(card);
+
+    // Keep at most 5 visible stacked cards
+    while (stack.children.length > 5) {
+        stack.lastElementChild?.remove();
+    }
+
+    // Success cards auto-dismiss after 6.5s (pausing while hovered); errors stay pinned
+    if (opts.kind === "success") {
+        const startTimer = () => {
+            if (dismissTimer !== null) window.clearTimeout(dismissTimer);
+            dismissTimer = window.setTimeout(removeCard, 6500);
+        };
+        card.addEventListener("mouseenter", () => {
+            if (dismissTimer !== null) {
+                window.clearTimeout(dismissTimer);
+                dismissTimer = null;
+            }
+        });
+        card.addEventListener("mouseleave", startTimer);
+        startTimer();
+    }
 }
 
 function dumpTermText(term: Terminal): string {
@@ -122,6 +302,28 @@ function syncMinimizedPill() {
         cnt.classList.add("hidden");
     }
     pill.classList.remove("hidden");
+}
+
+function setWorkbenchMaximized(max: boolean) {
+    isMaximized = max;
+    const split = document.getElementById("workspace-split");
+    const wb = byId("workbench");
+    split?.classList.toggle("wb-maximized", max);
+    wb.classList.toggle("maximized", max);
+    const btn = document.getElementById("wb-btn-maximize");
+    if (btn) {
+        btn.textContent = max ? "◱ 还原分屏" : "⤢ 全屏";
+        btn.title = max
+            ? "还原为分屏视图"
+            : "占满右侧工作区全屏显示（不影响左侧导航栏）";
+    }
+    requestAnimationFrame(() => fitActiveTab());
+}
+
+export function unmaximizeWorkbench() {
+    if (isMaximized) {
+        setWorkbenchMaximized(false);
+    }
 }
 
 function showWorkbench() {
@@ -205,6 +407,7 @@ function createBaseTab(opts: {
 
     tabs.set(opts.id, tab);
     activateTab(opts.id);
+    notifyActivityChange();
     return tab;
 }
 
@@ -241,10 +444,12 @@ export function closeTab(id: string) {
     tab.term.dispose();
     tab.paneEl.remove();
     tabs.delete(id);
+    notifyActivityChange();
 
     if (tabs.size === 0) {
         activeTabId = null;
         isMinimized = false;
+        setWorkbenchMaximized(false);
         const wb = byId("workbench");
         wb.classList.add("hidden");
         wb.classList.remove("minimized");
@@ -347,6 +552,7 @@ export async function openContainerLogs(c: Container, targetId = state.activeTar
         if (existing.kind === "logs" && existing.containerId === c.ID && existing.targetId === targetId) {
             activateTab(existing.id);
             showWorkbench();
+            setWorkbenchMaximized(true);
             return;
         }
     }
@@ -364,6 +570,7 @@ export async function openContainerLogs(c: Container, targetId = state.activeTar
     tab.containerId = c.ID;
     tab.containerName = c.Names;
     renderToolbar();
+    setWorkbenchMaximized(true);
 
     try {
         await DockerService.StreamLogsWithTail(targetId, c.ID, tab.tail || "500", reqId);
@@ -453,9 +660,25 @@ async function reconnectExecTab(tab: WorkbenchTab, shell: string) {
 }
 
 export async function openProjectBuild(p: Project, targetId: string) {
-    const reqId = `build:${p.id}:${targetId}:${Date.now()}`;
     const tgt = state.targets.find((t) => t.id === targetId);
     const tgtName = displayTargetName(tgt);
+
+    for (const existing of tabs.values()) {
+        if (
+            existing.kind === "build" &&
+            existing.status === "running" &&
+            existing.projectId === p.id &&
+            existing.targetId === targetId
+        ) {
+            focusExistingTab(
+                existing,
+                `[${tgtName}] 流水线「${p.name}」正在构建中，已为你定位到实时日志`,
+            );
+            return;
+        }
+    }
+
+    const reqId = `build:${p.id}:${targetId}:${Date.now()}`;
     const tab = createBaseTab({
         id: reqId,
         kind: "build",
@@ -464,8 +687,10 @@ export async function openProjectBuild(p: Project, targetId: string) {
         targetId,
         interactive: false,
     });
+    tab.projectId = p.id;
     tab.project = p;
     renderToolbar();
+    notifyActivityChange();
 
     try {
         await BuildService.StartBuild(p.id, targetId, reqId);
@@ -475,18 +700,56 @@ export async function openProjectBuild(p: Project, targetId: string) {
         tab.term.writeln(`\x1b[31m启动构建失败: ${msg}\x1b[0m`);
         renderTabBar();
         renderToolbar();
+        notifyActivityChange();
         const mood = pickPlayfulEmojiForBackendError(msg);
         showFunPreBuildAlert({ fieldId: "", emoji: mood.emoji, title: mood.title, detail: msg });
     }
 }
 
 export async function openMultiProjectBuild(p: Project, targetIds: string[]) {
+    const runningExisting: WorkbenchTab[] = [];
+    const freshTargetIds: string[] = [];
+    for (const targetId of targetIds) {
+        let hit: WorkbenchTab | undefined;
+        for (const existing of tabs.values()) {
+            if (
+                existing.kind === "build" &&
+                existing.status === "running" &&
+                existing.projectId === p.id &&
+                existing.targetId === targetId
+            ) {
+                hit = existing;
+                break;
+            }
+        }
+        if (hit) runningExisting.push(hit);
+        else freshTargetIds.push(targetId);
+    }
+
+    if (freshTargetIds.length === 0) {
+        if (runningExisting.length > 0) {
+            focusExistingTab(
+                runningExisting[0],
+                `所选 ${runningExisting.length} 台服务器均正在构建「${p.name}」，已定位到实时日志`,
+            );
+        }
+        return;
+    }
+
+    if (runningExisting.length > 0) {
+        const skippedNames = runningExisting.map((t) => getTargetName(t.targetId)).join("、");
+        showToast(
+            `已跳过正在构建中的 ${runningExisting.length} 台服务器（${skippedNames}），仅启动其余 ${freshTargetIds.length} 台`,
+            "neutral",
+        );
+    }
+
     const batchId = `mbuild:${p.id}:${Date.now()}`;
     showWorkbench();
 
     // Pre-create one tab per target so early broadcast lines (like PreBuildCmd) are captured immediately!
     const createdIds: string[] = [];
-    for (const targetId of targetIds) {
+    for (const targetId of freshTargetIds) {
         const reqId = `${batchId}:${targetId}`;
         const tgt = state.targets.find((t) => t.id === targetId);
         const tgtName = displayTargetName(tgt);
@@ -498,13 +761,15 @@ export async function openMultiProjectBuild(p: Project, targetIds: string[]) {
             targetId,
             interactive: false,
         });
+        tab.projectId = p.id;
         tab.project = p;
         createdIds.push(reqId);
     }
     if (createdIds.length > 0) activateTab(createdIds[0]);
+    notifyActivityChange();
 
     try {
-        await BuildService.StartMultiBuild(p.id, targetIds, batchId);
+        await BuildService.StartMultiBuild(p.id, freshTargetIds, batchId);
     } catch (err) {
         const msg = describeError(err);
         const mood = pickPlayfulEmojiForBackendError(msg);
@@ -518,10 +783,19 @@ export async function openMultiProjectBuild(p: Project, targetIds: string[]) {
         }
         renderTabBar();
         renderToolbar();
+        notifyActivityChange();
     }
 }
 
 export async function openStreamPull(targetId: string, image: string, onDone?: () => void) {
+    const taskKey = `pull:${targetId}:${image}`;
+    for (const existing of tabs.values()) {
+        if (existing.kind === "task" && existing.status === "running" && existing.taskKey === taskKey) {
+            focusExistingTab(existing, `镜像 ${image} 正在拉取中，已定位到日志`);
+            return;
+        }
+    }
+
     const reqId = `pull:${targetId}:${Date.now()}`;
     const tgt = state.targets.find((t) => t.id === targetId);
     const tab = createBaseTab({
@@ -532,6 +806,7 @@ export async function openStreamPull(targetId: string, image: string, onDone?: (
         targetId,
         interactive: false,
     });
+    tab.taskKey = taskKey;
     tab.onDoneCallback = onDone;
     renderToolbar();
 
@@ -551,6 +826,14 @@ export async function openImageTransfer(
     image: string,
     onDone?: () => void,
 ) {
+    const taskKey = `xfer:${srcTargetId}:${dstTargetId}:${image}`;
+    for (const existing of tabs.values()) {
+        if (existing.kind === "task" && existing.status === "running" && existing.taskKey === taskKey) {
+            focusExistingTab(existing, `镜像 ${image} 正在直传中，已定位到日志`);
+            return;
+        }
+    }
+
     const reqId = `xfer:${srcTargetId}:${dstTargetId}:${Date.now()}`;
     const src = state.targets.find((t) => t.id === srcTargetId);
     const dst = state.targets.find((t) => t.id === dstTargetId);
@@ -562,6 +845,7 @@ export async function openImageTransfer(
         targetId: dstTargetId,
         interactive: false,
     });
+    tab.taskKey = taskKey;
     tab.onDoneCallback = onDone;
     renderToolbar();
 
@@ -616,6 +900,23 @@ async function syncPostBuildBar() {
     const pbEnv = byId<HTMLInputElement>("pb-env");
     const pbHint = byId("pb-hint");
     const targetSel = byId<HTMLSelectElement>("pb-target-select");
+    const btnReplace = byId<HTMLButtonElement>("pb-btn-replace");
+    const btnRun = byId<HTMLButtonElement>("pb-btn-run");
+
+    // Derive button state strictly from the currently active tab so multiple servers
+    // can run lossless replacement / start concurrently without blocking each other!
+    const busy = Boolean(tab.postBuildBusy);
+    btnReplace.disabled = busy;
+    btnRun.disabled = busy;
+    targetSel.disabled = busy;
+    btnReplace.textContent =
+        busy && tab.postBuildAction === "replace" && tab.postBuildBusyLabel
+            ? tab.postBuildBusyLabel
+            : "↻ 无损替换";
+    btnRun.textContent =
+        busy && tab.postBuildAction === "run" && tab.postBuildBusyLabel
+            ? tab.postBuildBusyLabel
+            : "▶ 启动新服务";
 
     const cleanDefaultName =
         sanitizeContainerName(p.bindContainerName) ||
@@ -680,6 +981,11 @@ async function syncPostBuildBar() {
                     o.value = item.value;
                     o.textContent = item.label;
                     targetSel.appendChild(o);
+                }
+                if (tab.selectedReplaceTarget && opts.some((item) => item.value === tab.selectedReplaceTarget)) {
+                    targetSel.value = tab.selectedReplaceTarget;
+                } else {
+                    tab.selectedReplaceTarget = targetSel.value;
                 }
             }
         })
@@ -747,19 +1053,43 @@ export function initWorkbench() {
             tab.term.writeln(data.line);
         }
         if (data.done) {
+            const serverName = getTargetName(tab.targetId);
+            const pipelineName = tab.project?.name || tab.title;
             if (data.err) {
                 tab.status = "error";
                 tab.term.writeln(`\r\n\x1b[31m✖ 构建失败: ${data.err}\x1b[0m`);
+                showWorkbench();
+                activateTab(tab.id);
+                launchErrorPulse();
+                notifyDeployOutcome({
+                    tabId: tab.id,
+                    kind: "error",
+                    serverName,
+                    pipelineName,
+                    headline: "镜像构建失败",
+                    detail: data.err,
+                });
             } else {
                 tab.status = "done";
                 tab.term.writeln(`\r\n\x1b[32m✔ 构建流程执行完毕\x1b[0m`);
-                if (!tab.project?.autoReplace || !tab.project?.bindContainerName) {
+                const autoReplaced = Boolean(tab.project?.autoReplace && tab.project?.bindContainerName);
+                if (!autoReplaced) {
                     tab.showPostBuild = true;
-                } else {
-                    void onNavigateContainers?.();
                 }
+                showWorkbench();
+                activateTab(tab.id);
+                launchConfetti();
+                notifyDeployOutcome({
+                    tabId: tab.id,
+                    kind: "success",
+                    serverName,
+                    pipelineName,
+                    headline: autoReplaced ? "构建并自动无损更新成功" : "镜像构建完成，可执行无损替换",
+                    detail: tab.project?.imageTag,
+                });
             }
             renderTabBar();
+            notifyActivityChange();
             if (tab.id === activeTabId) {
                 renderToolbar();
                 void syncPostBuildBar();
@@ -829,6 +1159,7 @@ export function initWorkbench() {
         tab.term.writeln(`\r\n\x1b[33m⚠ 已手动停止任务\x1b[0m`);
         renderTabBar();
         renderToolbar();
+        notifyActivityChange();
     });
 
     // Search inside active xterm
@@ -884,48 +1215,88 @@ export function initWorkbench() {
     });
 
     // Post-build actions: Lossless Replace (from dropdown) vs Launch New Service/Container
-    byId("pb-btn-replace").addEventListener("click", async () => {
+    // Fully concurrent per tab across different servers!
+    byId<HTMLSelectElement>("pb-target-select").addEventListener("change", (e) => {
         const tab = activeTabId ? tabs.get(activeTabId) : undefined;
-        if (!tab?.project) return;
-        const selectedTarget = byId<HTMLSelectElement>("pb-target-select").value.trim();
+        if (tab) {
+            tab.selectedReplaceTarget = (e.target as HTMLSelectElement).value;
+        }
+    });
+
+    byId("pb-btn-replace").addEventListener("click", async () => {
+        const targetTab = activeTabId ? tabs.get(activeTabId) : undefined;
+        if (!targetTab?.project || targetTab.postBuildBusy) return;
+        const selectedTarget = (
+            byId<HTMLSelectElement>("pb-target-select").value.trim() ||
+            targetTab.selectedReplaceTarget ||
+            ""
+        ).trim();
         const fallbackName = byId<HTMLInputElement>("pb-name").value.trim();
         const name = selectedTarget || fallbackName;
         if (!name) {
             showToast("请先在下拉框中选择要无损替换的已有服务或容器", "error");
             return;
         }
-        const btnReplace = byId<HTMLButtonElement>("pb-btn-replace");
-        const btnRun = byId<HTMLButtonElement>("pb-btn-run");
-        if (btnReplace.disabled) return;
 
-        const origLabel = btnReplace.textContent || "↻ 无损替换";
-        btnReplace.disabled = true;
-        btnRun.disabled = true;
-        btnReplace.textContent = `⏳ 正在替换「${name}」…`;
-        showToast(`正在无损替换「${name}」→ ${tab.project.imageTag}，请稍候…`);
-        tab.term.writeln(`\r\n\x1b[36m▶ 正在无损替换服务/容器 [${name}] → ${tab.project.imageTag} ...\x1b[0m`);
+        const imageTag = targetTab.project.imageTag;
+        const serverName = getTargetName(targetTab.targetId);
+        const pipelineName = targetTab.project.name;
+        targetTab.selectedReplaceTarget = name;
+        targetTab.postBuildBusy = true;
+        targetTab.postBuildAction = "replace";
+        targetTab.postBuildBusyLabel = `⏳ 正在替换「${name}」…`;
+        targetTab.status = "running";
+        renderTabBar();
+        syncPostBuildBar();
+
+        showToast(`[${serverName}] 正在无损替换「${name}」→ ${imageTag}，可切到其他服务器标签并行操作…`);
+        targetTab.term.writeln(`\r\n\x1b[36m▶ 正在无损替换服务/容器 [${name}] → ${imageTag} ...\x1b[0m`);
 
         try {
-            await BuildService.ReplaceExistingContainer(tab.targetId, name, tab.project.imageTag);
-            tab.term.writeln(`\x1b[32m✔ [${name}] 已成功无损更新为 ${tab.project.imageTag}\x1b[0m`);
-            showToast(`「${name}」已无损替换为新镜像`, "success");
-            tab.showPostBuild = false;
-            void syncPostBuildBar();
-            await onNavigateContainers?.();
+            await BuildService.ReplaceExistingContainer(targetTab.targetId, name, imageTag);
+            targetTab.status = "done";
+            targetTab.term.writeln(`\x1b[32m✔ [${name}] 已成功无损更新为 ${imageTag}\x1b[0m`);
+            targetTab.showPostBuild = false;
+            showWorkbench();
+            activateTab(targetTab.id);
+            launchConfetti();
+            notifyDeployOutcome({
+                tabId: targetTab.id,
+                kind: "success",
+                serverName,
+                pipelineName,
+                headline: `「${name}」无损替换成功`,
+                detail: `已更新为 ${imageTag}`,
+            });
         } catch (err) {
             const msg = describeError(err);
-            tab.term.writeln(`\x1b[31m✖ 替换失败: ${msg}\x1b[0m`);
-            showToast(msg, "error");
+            targetTab.status = "error";
+            targetTab.term.writeln(`\x1b[31m✖ 替换失败: ${msg}\x1b[0m`);
+            showWorkbench();
+            activateTab(targetTab.id);
+            launchErrorPulse();
+            notifyDeployOutcome({
+                tabId: targetTab.id,
+                kind: "error",
+                serverName,
+                pipelineName,
+                headline: `「${name}」无损替换失败`,
+                detail: msg,
+            });
         } finally {
-            btnReplace.disabled = false;
-            btnRun.disabled = false;
-            btnReplace.textContent = origLabel;
+            targetTab.postBuildBusy = false;
+            targetTab.postBuildAction = undefined;
+            targetTab.postBuildBusyLabel = undefined;
+            renderTabBar();
+            if (activeTabId === targetTab.id) {
+                void syncPostBuildBar();
+            }
         }
     });
 
     byId("pb-btn-run").addEventListener("click", async () => {
-        const tab = activeTabId ? tabs.get(activeTabId) : undefined;
-        if (!tab?.project) return;
+        const targetTab = activeTabId ? tabs.get(activeTabId) : undefined;
+        if (!targetTab?.project || targetTab.postBuildBusy) return;
         const name = sanitizeContainerName(byId<HTMLInputElement>("pb-name").value.trim());
         if (!name) {
             showToast("请输入合法的新服务/容器名称（仅字母、数字、-、_）", "error");
@@ -941,40 +1312,75 @@ export function initWorkbench() {
             .map((s) => s.trim())
             .filter(Boolean);
 
-        const btnRun = byId<HTMLButtonElement>("pb-btn-run");
-        const btnReplace = byId<HTMLButtonElement>("pb-btn-replace");
-        if (btnRun.disabled) return;
+        const imageTag = targetTab.project.imageTag;
+        const serverName = getTargetName(targetTab.targetId);
+        const pipelineName = targetTab.project.name;
+        targetTab.postBuildBusy = true;
+        targetTab.postBuildAction = "run";
+        targetTab.postBuildBusyLabel = "⏳ 启动中…";
+        targetTab.status = "running";
+        renderTabBar();
+        syncPostBuildBar();
 
-        const origLabel = btnRun.textContent || "▶ 启动新服务";
-        btnRun.disabled = true;
-        btnReplace.disabled = true;
-        btnRun.textContent = "⏳ 启动中…";
-        showToast(`正在启动服务/容器「${name}」…`);
+        showToast(`[${serverName}] 正在启动服务/容器「${name}」，可切到其他服务器标签并行操作…`);
+        targetTab.term.writeln(`\r\n\x1b[36m▶ 正在启动新服务/容器 [${name}] (${imageTag}) ...\x1b[0m`);
         try {
             await BuildService.CreateContainer(
                 new CreateContainerRequest({
-                    targetId: tab.targetId,
-                    image: tab.project.imageTag,
+                    targetId: targetTab.targetId,
+                    image: imageTag,
                     name,
                     ports,
                     env,
                 }),
             );
-            showToast(`服务/容器「${name}」已启动`, "success");
-            tab.showPostBuild = false;
-            void syncPostBuildBar();
-            await onNavigateContainers?.();
+            targetTab.status = "done";
+            targetTab.term.writeln(`\x1b[32m✔ [${name}] 已成功启动 (${imageTag})\x1b[0m`);
+            targetTab.showPostBuild = false;
+            showWorkbench();
+            activateTab(targetTab.id);
+            launchConfetti();
+            notifyDeployOutcome({
+                tabId: targetTab.id,
+                kind: "success",
+                serverName,
+                pipelineName,
+                headline: `「${name}」启动成功`,
+                detail: `镜像 ${imageTag}`,
+            });
         } catch (err) {
-            showToast(describeError(err), "error");
+            const msg = describeError(err);
+            targetTab.status = "error";
+            targetTab.term.writeln(`\x1b[31m✖ 启动失败: ${msg}\x1b[0m`);
+            showWorkbench();
+            activateTab(targetTab.id);
+            launchErrorPulse();
+            notifyDeployOutcome({
+                tabId: targetTab.id,
+                kind: "error",
+                serverName,
+                pipelineName,
+                headline: `「${name}」启动失败`,
+                detail: msg,
+            });
         } finally {
-            btnRun.disabled = false;
-            btnReplace.disabled = false;
-            btnRun.textContent = origLabel;
+            targetTab.postBuildBusy = false;
+            targetTab.postBuildAction = undefined;
+            targetTab.postBuildBusyLabel = undefined;
+            renderTabBar();
+            if (activeTabId === targetTab.id) {
+                void syncPostBuildBar();
+            }
         }
     });
 
-    // Dock position toggle (Bottom <-> Right) & Minimize & Close All
+    // Maximize / Restore Right Pane, Dock position toggle (Bottom <-> Right), Minimize & Close All
+    byId("wb-btn-maximize").addEventListener("click", () => {
+        setWorkbenchMaximized(!isMaximized);
+    });
+
     byId("wb-btn-dock").addEventListener("click", async () => {
+        if (isMaximized) setWorkbenchMaximized(false);
         const next = state.dockPosition === "bottom" ? "right" : "bottom";
         applyDockPosition(next);
         const wb = byId("workbench");
@@ -1006,6 +1412,7 @@ export function initWorkbench() {
     const resizer = byId("wb-resizer");
     resizer.addEventListener("mousedown", (e) => {
         e.preventDefault();
+        if (isMaximized) setWorkbenchMaximized(false);
         const wb = byId("workbench");
         resizer.classList.add("dragging");
         const onMove = (ev: MouseEvent) => {

@@ -102,6 +102,12 @@ var toolSpecs = map[string]toolWindowSpec{
 		height: 680,
 		url:    "/?tool=translator",
 	},
+	"git": {
+		title:  "OmniBench · Git 仓库总控台",
+		width:  1320,
+		height: 820,
+		url:    "/?tool=git",
+	},
 }
 
 // OpenTool opens an independent OS window for tool ("deploy" | "markdown" |

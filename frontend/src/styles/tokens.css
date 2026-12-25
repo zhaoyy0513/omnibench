@@ -268,11 +268,35 @@ body.has-bg:not(.bg-scope-right) .sidebar-footer {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(0, 0, 0, 0.28);
 }
 
-/* 2. Right Main Workspace: Crystal-Clear See-Through (--panel-blur: 0px default) */
+/* 2. Right Main Workspace: True Frosted Satin Glass Over Wallpapers */
 body.has-bg .context-bar {
-    background: rgba(var(--panel-rgb), min(0.88, calc(var(--panel-alpha) + 0.08)));
-    backdrop-filter: blur(var(--panel-blur));
-    border-bottom-color: rgba(255, 255, 255, 0.32);
+    backdrop-filter: blur(20px) saturate(1.4);
+}
+:root[data-theme="light"] body.has-bg .context-bar {
+    background: rgba(255, 255, 255, 0.84);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+:root[data-theme="dark"] body.has-bg .context-bar {
+    background: rgba(15, 19, 29, 0.84);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+body.has-bg .view-header {
+    margin: 12px 22px 12px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px) saturate(1.35);
+}
+:root[data-theme="light"] body.has-bg .view-header {
+    background: rgba(255, 255, 255, 0.82);
+    border-color: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+:root[data-theme="dark"] body.has-bg .view-header {
+    background: rgba(17, 21, 31, 0.80);
+    border-color: rgba(255, 255, 255, 0.11);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 body.has-bg .kpi-card,
@@ -280,8 +304,7 @@ body.has-bg .table-card,
 body.has-bg .project-card,
 body.has-bg .node-card,
 body.has-bg .df-card {
-    background: rgba(var(--panel-rgb), var(--panel-alpha));
-    backdrop-filter: blur(var(--panel-blur));
+    backdrop-filter: blur(22px) saturate(1.45);
 }
 
 :root[data-theme="light"] body.has-bg .kpi-card,
@@ -289,15 +312,26 @@ body.has-bg .df-card {
 :root[data-theme="light"] body.has-bg .project-card,
 :root[data-theme="light"] body.has-bg .node-card,
 :root[data-theme="light"] body.has-bg .df-card {
-    border-color: rgba(255, 255, 255, 0.72);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78), 0 4px 16px rgba(15, 23, 42, 0.06);
+    background: rgba(255, 255, 255, max(0.84, var(--panel-alpha)));
+    border-color: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 8px 28px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+:root[data-theme="dark"] body.has-bg .kpi-card,
+:root[data-theme="dark"] body.has-bg .table-card,
+:root[data-theme="dark"] body.has-bg .project-card,
+:root[data-theme="dark"] body.has-bg .node-card,
+:root[data-theme="dark"] body.has-bg .df-card {
+    background: rgba(17, 21, 31, max(0.82, var(--panel-alpha)));
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 body.has-bg .data-table thead th {
-    background: rgba(var(--panel-rgb), min(0.88, calc(var(--panel-alpha) + 0.10)));
+    background: rgba(var(--panel-rgb), min(0.92, calc(var(--panel-alpha) + 0.16)));
 }
 body.has-bg .data-table tbody tr:hover {
-    background: rgba(var(--panel-rgb), min(0.9, calc(var(--panel-alpha) + 0.16)));
+    background: rgba(var(--panel-rgb), min(0.94, calc(var(--panel-alpha) + 0.22)));
 }
 body.has-bg .search-box input,
 body.has-bg .segmented,
@@ -305,59 +339,30 @@ body.has-bg .action-bar,
 body.has-bg .views-host .btn-ghost,
 body.has-bg .switcher-trigger,
 body.has-bg .pinned-pill:not(.active) {
-    background: rgba(var(--panel-rgb), min(0.92, calc(var(--panel-alpha) + 0.24)));
-    backdrop-filter: blur(var(--panel-blur));
+    background: rgba(var(--panel-rgb), min(0.94, calc(var(--panel-alpha) + 0.30)));
+    backdrop-filter: blur(16px);
 }
 
-/* Promote faint gray labels on transparent right workspace so headers/icons never wash out */
+/* Keep secondary labels sharp on frosted cards without glowing halos */
 :root[data-theme="light"] body.has-bg.high-trans .kpi-label,
 :root[data-theme="light"] body.has-bg.high-trans .kpi-sub,
 :root[data-theme="light"] body.has-bg.high-trans .data-table thead th,
 :root[data-theme="light"] body.has-bg.high-trans .status-meta,
 :root[data-theme="light"] body.has-bg.high-trans .c-id-sub {
-    color: #1f2937;
+    color: #334155;
     font-weight: 600;
 }
-
-:root[data-theme="light"] body.has-bg.high-trans .main-view,
-:root[data-theme="light"] body.has-bg.high-trans .context-bar {
-    text-shadow:
-        0 0 4px rgba(255, 255, 255, 0.98),
-        0 0 10px rgba(255, 255, 255, 0.92),
-        0 1px 2px rgba(255, 255, 255, 0.95);
-}
-:root[data-theme="light"] body.has-bg.high-trans .action-bar .icon-btn {
-    color: #1e293b;
-    filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95));
-}
-:root[data-theme="light"] body.has-bg.high-trans .btn-primary,
-:root[data-theme="light"] body.has-bg.high-trans .btn-danger,
-:root[data-theme="light"] body.has-bg.high-trans .proto-tag,
-:root[data-theme="light"] body.has-bg.high-trans .pill-accent {
-    text-shadow: none;
-}
-
 :root[data-theme="dark"] body.has-bg.high-trans .kpi-label,
 :root[data-theme="dark"] body.has-bg.high-trans .data-table thead th,
 :root[data-theme="dark"] body.has-bg.high-trans .status-meta {
-    color: #e2e8f0;
-}
-:root[data-theme="dark"] body.has-bg.high-trans .main-view,
-:root[data-theme="dark"] body.has-bg.high-trans .context-bar {
-    text-shadow:
-        0 1px 3px rgba(0, 0, 0, 0.96),
-        0 0 10px rgba(0, 0, 0, 0.85);
-}
-:root[data-theme="dark"] body.has-bg.high-trans .action-bar .icon-btn {
-    color: #f1f5f9;
-    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.9));
+    color: #cbd5e1;
 }
 
 /* Floating modals & dropdown popovers keep crisp readable backdrop */
 body.has-bg .modal,
 body.has-bg .switcher-popover {
-    background: rgba(var(--panel-rgb), 0.93);
-    backdrop-filter: blur(16px);
+    background: rgba(var(--panel-rgb), 0.95);
+    backdrop-filter: blur(20px);
 }
 
 /* 1-Click Pure Peek Wallpaper Mode: 100% zero ghost text + unmistakable exit button */
@@ -365,14 +370,18 @@ body.has-bg .views-host > .main-view,
 body.has-bg .workbench,
 body.has-bg .context-bar,
 body.has-bg .context-bar-left,
-body.has-bg #context-host-hint {
+body.has-bg #context-host-hint,
+body.has-bg #btn-random-wallpaper,
+body.has-bg #btn-topbar-settings {
     transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
 body.has-bg.peek-wallpaper .views-host > .main-view,
 body.has-bg.peek-wallpaper .workbench,
 body.has-bg.peek-wallpaper .context-bar-left,
-body.has-bg.peek-wallpaper #context-host-hint {
+body.has-bg.peek-wallpaper #context-host-hint,
+body.has-bg.peek-wallpaper #btn-random-wallpaper,
+body.has-bg.peek-wallpaper #btn-topbar-settings {
     opacity: 0 !important;
     pointer-events: none !important;
 }

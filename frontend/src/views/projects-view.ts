@@ -6,9 +6,14 @@ import { ProjectService, SettingsService } from "../../bindings/omnibench/servic
 import { Kind as ProjectKind, Project } from "../../bindings/omnibench/internal/project/models";
 import { displayTargetName, sortedTargets, state } from "../state";
 import { t, tFmt } from "../i18n";
-import { byId, describeError, escapeAttr, escapeHtml } from "../utils";
+import { byId, copyText, describeError, escapeHtml } from "../utils";
 import { openConfirm, showToast } from "../ui/toast-confirm";
-import { openMultiProjectBuild, openProjectBuild } from "../ui/workbench";
+import {
+    getRunningBuildTargetsForProject,
+    onWorkbenchActivityChange,
+    openMultiProjectBuild,
+    openProjectBuild,
+} from "../ui/workbench";
 import {
     clearFieldInvalidHighlights,
     hideFunPreBuildAlert,
@@ -76,6 +81,28 @@ function getSelectedTargets(projectId: string): Set<string> {
     return set;
 }
 
+function renderKindIconSvg(kind: string): string {
+    switch (kind) {
+        case "java":
+            return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>`;
+        case "python":
+            return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`;
+        case "node":
+            return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7Z"/><path d="M12 22V12"/><path d="m21 7-9 5-9-5"/></svg>`;
+        default:
+            return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`;
+    }
+}
+
+const SVG_COPY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
+const SVG_EDIT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+const SVG_TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>`;
+const SVG_FOLDER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
+const SVG_TERM = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`;
+const SVG_SYNC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`;
+const SVG_CHECK = `<svg class="target-chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+const SVG_PLAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+
 export function renderProjects() {
     const grid = byId("project-cards");
     const empty = byId("projects-empty");
@@ -95,27 +122,58 @@ export function renderProjects() {
 
         const kind = (p.kind || "generic").toLowerCase();
         const selected = getSelectedTargets(p.id);
+        const runningSet = getRunningBuildTargetsForProject(p.id);
 
-        // Header
+        // 1. Header: Icon Tile + Name + Copyable Image Tag + Edit/Delete Icon Group
         const head = document.createElement("div");
         head.className = "project-head";
-        head.innerHTML = `
-            <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:5px;">
-                <div class="project-title-row">
-                    <span class="kind-badge kind-${escapeAttr(kind)}">${escapeHtml(kind)}</span>
-                    <span class="project-name" title="${escapeAttr(p.name)}">${escapeHtml(p.name)}</span>
-                </div>
-                <div>
-                    <span class="pill pill-accent" title="${escapeAttr(p.imageTag)}">${escapeHtml(p.imageTag)}</span>
-                </div>
-            </div>
-        `;
+
+        const headLeft = document.createElement("div");
+        headLeft.className = "project-head-left";
+
+        const kindTile = document.createElement("div");
+        kindTile.className = `project-kind-tile kind-${kind}`;
+        kindTile.title = kind.toUpperCase();
+        kindTile.innerHTML = renderKindIconSvg(kind);
+
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "project-title-stack";
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "project-name";
+        nameEl.title = p.name;
+        nameEl.textContent = p.name;
+
+        const imgChip = document.createElement("button");
+        imgChip.type = "button";
+        imgChip.className = "project-image-chip";
+        imgChip.title = `点击复制镜像标签: ${p.imageTag}`;
+        imgChip.innerHTML = `<span>${escapeHtml(p.imageTag)}</span>${SVG_COPY}`;
+        imgChip.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (copyText(p.imageTag)) {
+                showToast(`已复制镜像标签: ${p.imageTag}`, "success");
+            }
+        });
+
+        titleWrap.append(nameEl, imgChip);
+        headLeft.append(kindTile, titleWrap);
+
+        const headActions = document.createElement("div");
+        headActions.className = "project-head-actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "icon-btn icon-btn-sm";
+        editBtn.title = "编辑流水线";
+        editBtn.innerHTML = SVG_EDIT;
+        editBtn.addEventListener("click", () => openEditProjectModal(p));
 
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "icon-btn icon-btn-sm danger";
         delBtn.title = t("act.remove");
-        delBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>`;
+        delBtn.innerHTML = SVG_TRASH;
         delBtn.addEventListener("click", () => {
             openConfirm(
                 t("confirm.removeProjectTitle"),
@@ -131,87 +189,166 @@ export function renderProjects() {
                 },
             );
         });
-        head.appendChild(delBtn);
 
-        // Path
-        const pathEl = document.createElement("div");
-        pathEl.className = "project-path";
-        pathEl.title = p.path;
-        pathEl.textContent = p.path;
+        headActions.append(editBtn, delBtn);
+        head.append(headLeft, headActions);
 
-        // Hook & Auto-replace badges
-        const hooksWrap = document.createElement("div");
-        hooksWrap.className = "project-hooks";
+        // 2. Structured Metadata Inset Box (Path + Pre-build Hook + Bind/Auto-replace)
+        const metaBox = document.createElement("div");
+        metaBox.className = "project-meta-box";
+
+        const pathRow = document.createElement("div");
+        pathRow.className = "project-meta-row";
+        pathRow.title = p.path;
+        pathRow.innerHTML = `${SVG_FOLDER}<span class="project-meta-val">${escapeHtml(p.path)}</span>`;
+        metaBox.appendChild(pathRow);
+
         if (p.preBuildCmd) {
-            const hc = document.createElement("span");
-            hc.className = "hook-chip";
-            hc.title = `构建前本机钩子: ${p.preBuildCmd}`;
-            hc.textContent = `⚡ 预打包: ${p.preBuildCmd}`;
-            hooksWrap.appendChild(hc);
-        }
-        if (p.bindContainerName) {
-            const bc = document.createElement("span");
-            bc.className = `hook-chip ${p.autoReplace ? "auto-replace" : ""}`;
-            bc.textContent = p.autoReplace
-                ? `↻ 自动无损替换: ${p.bindContainerName}`
-                : `绑定容器: ${p.bindContainerName}`;
-            hooksWrap.appendChild(bc);
+            const hookRow = document.createElement("div");
+            hookRow.className = "project-meta-row";
+            hookRow.title = `构建前本机钩子: ${p.preBuildCmd}`;
+            hookRow.innerHTML = `${SVG_TERM}<span class="project-meta-val">${escapeHtml(p.preBuildCmd)}</span>`;
+            metaBox.appendChild(hookRow);
         }
 
-        // Multi-Target Check-Pills
-        const targetSection = document.createElement("div");
-        targetSection.className = "target-chips-wrap";
+        if (p.bindContainerName) {
+            const bindRow = document.createElement("div");
+            bindRow.className = `project-meta-row ${p.autoReplace ? "is-auto" : ""}`;
+            bindRow.title = p.autoReplace
+                ? `构建完成后自动无损替换: ${p.bindContainerName}`
+                : `绑定容器 / 服务: ${p.bindContainerName}`;
+            bindRow.innerHTML = `${SVG_SYNC}<span class="project-meta-val">${escapeHtml(
+                p.autoReplace ? `自动无损替换 → ${p.bindContainerName}` : `绑定目标: ${p.bindContainerName}`,
+            )}</span>`;
+            metaBox.appendChild(bindRow);
+        }
+
+        // 3. Compact Server Selector Grid with Select All / Clear & Status Dots
+        const targetPanel = document.createElement("div");
+        targetPanel.className = "target-selector-panel";
 
         const labelRow = document.createElement("div");
         labelRow.className = "target-chips-label";
-        labelRow.innerHTML = `<span>构建部署目标（支持勾选多台并发发布）</span><span>已选 ${selected.size} 台</span>`;
+
+        const labelLeft = document.createElement("div");
+        labelLeft.className = "target-label-left";
+        const labelTitle = document.createElement("span");
+        labelTitle.textContent = "部署目标";
+
+        const quickOps = document.createElement("div");
+        quickOps.className = "target-quick-ops";
+        const btnAll = document.createElement("button");
+        btnAll.type = "button";
+        btnAll.className = "target-micro-btn";
+        btnAll.textContent = "全选";
+        const btnClear = document.createElement("button");
+        btnClear.type = "button";
+        btnClear.className = "target-micro-btn";
+        btnClear.textContent = "清空";
+        quickOps.append(btnAll, btnClear);
+        labelLeft.append(labelTitle, quickOps);
+
+        const countSpan = document.createElement("span");
+        countSpan.className = "target-count-meta";
+        labelRow.append(labelLeft, countSpan);
 
         const chipsHost = document.createElement("div");
-        chipsHost.className = "target-chips";
+        chipsHost.className = "target-chip-grid";
+
+        const footerStatus = document.createElement("span");
+        footerStatus.className = "project-footer-status";
 
         const buildBtn = document.createElement("button");
         buildBtn.type = "button";
-        buildBtn.className = "btn btn-primary btn-xs";
+        buildBtn.className = "btn btn-primary btn-xs project-build-btn";
 
-        const syncBuildBtnLabel = () => {
-            labelRow.lastElementChild!.textContent = `已选 ${selected.size} 台`;
+        const syncSelectionUI = () => {
+            let runningSelected = 0;
+            for (const id of selected) {
+                if (runningSet.has(id)) runningSelected++;
+            }
+            const freshSelected = selected.size - runningSelected;
+
+            countSpan.textContent = `已选 ${selected.size} / ${targets.length}`;
+            btnAll.disabled = targets.length === 0 || selected.size === targets.length;
+            btnClear.disabled = selected.size === 0;
+
+            if (runningSet.size > 0) {
+                footerStatus.className = "project-footer-status is-running";
+                footerStatus.innerHTML = `<span class="chip-run-dot"></span><span>${runningSet.size} 台正在构建中</span>`;
+            } else if (selected.size > 0) {
+                footerStatus.className = "project-footer-status is-ready";
+                footerStatus.textContent = `已选 ${selected.size} 台并发目标`;
+            } else {
+                footerStatus.className = "project-footer-status";
+                footerStatus.textContent = "勾选目标节点以启动构建";
+            }
+
             buildBtn.disabled = selected.size === 0;
-            buildBtn.textContent =
-                selected.size === 0
-                    ? "请先勾选服务器"
-                    : selected.size > 1
-                      ? `${t("act.batchBuild")} (${selected.size} 台)`
-                      : t("act.build");
+            if (selected.size === 0) {
+                buildBtn.innerHTML = `<span>请先勾选目标</span>`;
+            } else if (freshSelected === 0) {
+                buildBtn.innerHTML = `<span class="chip-run-dot"></span><span>查看构建中 (${runningSelected})</span>`;
+            } else if (runningSelected > 0) {
+                buildBtn.innerHTML = `${SVG_PLAY}<span>构建其余 ${freshSelected} 台</span>`;
+            } else {
+                const label =
+                    selected.size > 1
+                        ? `并发构建 (${selected.size} 台)`
+                        : t("act.build");
+                buildBtn.innerHTML = `${SVG_PLAY}<span>${escapeHtml(label)}</span>`;
+            }
         };
-        syncBuildBtnLabel();
 
+        const chipEls: Array<{ id: string; el: HTMLButtonElement }> = [];
         for (const tg of targets) {
             const chip = document.createElement("button");
             chip.type = "button";
-            chip.className = `target-chip ${selected.has(tg.id) ? "selected" : ""}`;
-            chip.textContent = displayTargetName(tg);
+            const isRunning = runningSet.has(tg.id);
+            const isSelected = selected.has(tg.id);
+            const ping = state.pingByTarget.get(tg.id);
+            const name = displayTargetName(tg);
+
+            chip.className = `target-chip ${isSelected ? "selected" : ""} ${isRunning ? "is-running" : ""}`;
+            chip.title = isRunning ? `${name}（正在构建中）` : name;
+
+            let dotHtml = `<span class="chip-status-dot"></span>`;
+            if (isRunning) {
+                dotHtml = `<span class="chip-run-dot"></span>`;
+            } else if (tg.isLocal || ping?.reachable === true) {
+                dotHtml = `<span class="chip-status-dot is-online"></span>`;
+            } else if (ping?.reachable === false) {
+                dotHtml = `<span class="chip-status-dot is-offline"></span>`;
+            }
+
+            chip.innerHTML = `${dotHtml}<span class="target-chip-name">${escapeHtml(name)}</span>${SVG_CHECK}`;
             chip.addEventListener("click", () => {
-                if (selected.has(tg.id)) {
-                    selected.delete(tg.id);
-                } else {
-                    selected.add(tg.id);
-                }
+                if (selected.has(tg.id)) selected.delete(tg.id);
+                else selected.add(tg.id);
                 chip.classList.toggle("selected", selected.has(tg.id));
-                syncBuildBtnLabel();
+                syncSelectionUI();
             });
             chipsHost.appendChild(chip);
+            chipEls.push({ id: tg.id, el: chip });
         }
-        targetSection.append(labelRow, chipsHost);
 
-        // Footer actions
+        btnAll.addEventListener("click", () => {
+            for (const tg of targets) selected.add(tg.id);
+            for (const item of chipEls) item.el.classList.add("selected");
+            syncSelectionUI();
+        });
+        btnClear.addEventListener("click", () => {
+            selected.clear();
+            for (const item of chipEls) item.el.classList.remove("selected");
+            syncSelectionUI();
+        });
+
+        syncSelectionUI();
+        targetPanel.append(labelRow, chipsHost);
+
+        // 4. Clean Footer
         const footer = document.createElement("div");
         footer.className = "project-footer";
-
-        const editBtn = document.createElement("button");
-        editBtn.type = "button";
-        editBtn.className = "btn btn-ghost btn-xs";
-        editBtn.textContent = t("act.edit");
-        editBtn.addEventListener("click", () => openEditProjectModal(p));
 
         buildBtn.addEventListener("click", () => {
             const draft: ProjectDraftInput = {
@@ -244,10 +381,8 @@ export function renderProjects() {
             }
         });
 
-        footer.append(editBtn, buildBtn);
-        card.append(head, pathEl);
-        if (hooksWrap.childElementCount > 0) card.appendChild(hooksWrap);
-        card.append(targetSection, footer);
+        footer.append(footerStatus, buildBtn);
+        card.append(head, metaBox, targetPanel, footer);
         grid.appendChild(card);
     }
 }
@@ -343,6 +478,7 @@ export function closeProjectModal() {
 }
 
 export function initProjectsView() {
+    onWorkbenchActivityChange(() => renderProjects());
     byId("btn-add-project").addEventListener("click", () => openAddProjectModal());
     byId("btn-cancel-project").addEventListener("click", closeProjectModal);
     byId("p-kind").addEventListener("change", syncProjectKindUI);
@@ -430,6 +566,12 @@ export function initProjectsView() {
             return;
         }
 
+        const submitBtn = (e.currentTarget as HTMLFormElement).querySelector<HTMLButtonElement>(
+            'button[type="submit"]',
+        );
+        if (submitBtn?.disabled) return;
+        if (submitBtn) submitBtn.disabled = true;
+
         try {
             const proj = new Project({
                 id: byId<HTMLFormElement>("project-form").dataset.editId || "",
@@ -458,6 +600,8 @@ export function initProjectsView() {
                 title: mood.title,
                 detail: msg,
             });
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
         }
     });
 }

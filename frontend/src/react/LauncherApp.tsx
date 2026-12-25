@@ -6,6 +6,7 @@ import {
     Box,
     Dice5,
     Eye,
+    GitBranch,
     Languages,
     Minimize2,
     Power,
@@ -26,7 +27,7 @@ export interface LauncherAppProps {
 }
 
 interface ToolDef {
-    id: "deploy" | "markdown" | "translator";
+    id: "deploy" | "markdown" | "translator" | "git";
     shortcut: string;
     title: string;
     subtitle: string;
@@ -74,6 +75,18 @@ const TOOLS: ToolDef[] = [
         accentClass: "from-emerald-500 to-teal-500 text-white shadow-emerald-500/25",
         glowClass: "group-hover:border-emerald-500/45",
     },
+    {
+        id: "git",
+        shortcut: "4",
+        title: "Git",
+        subtitle: "多仓库与子仓总控台",
+        description:
+            "自动识别父子仓/Submodule/嵌套仓/Worktree、彩色分支时间线与 Diff、双层 Pin 指针同步与 AI 提交/周报。",
+        tags: ["父子仓识别", "分支时间线", "AI 提交/周报"],
+        icon: <GitBranch className="w-5 h-5" />,
+        accentClass: "from-orange-500 to-rose-500 text-white shadow-orange-500/25",
+        glowClass: "group-hover:border-orange-500/45",
+    },
 ];
 
 export function LauncherApp({
@@ -111,6 +124,7 @@ export function LauncherApp({
                 if (e.key === "1") void WindowService.OpenTool("deploy");
                 else if (e.key === "2") void WindowService.OpenTool("markdown");
                 else if (e.key === "3") void WindowService.OpenTool("translator");
+                else if (e.key === "4") void WindowService.OpenTool("git");
             }
         };
         window.addEventListener("keydown", onKey);
@@ -206,7 +220,7 @@ export function LauncherApp({
                     </p>
                 </motion.div>
 
-                <div data-tour="launcher-tools" className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full max-w-[880px]">
+                <div data-tour="launcher-tools" className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-[900px]">
                     {TOOLS.map((tool, index) => (
                         <motion.button
                             key={tool.id}

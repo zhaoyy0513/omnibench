@@ -1266,6 +1266,9 @@ export function initSettingsModal() {
     // Random Wallpaper triggers & source controls
     byId("btn-random-wallpaper").addEventListener("click", openRandomWallpaperModal);
     byId("btn-settings-random-bg").addEventListener("click", openRandomWallpaperModal);
+    document.getElementById("md-btn-wallpaper")?.addEventListener("click", openRandomWallpaperModal);
+    document.getElementById("md-btn-settings")?.addEventListener("click", () => openSettingsAt("general"));
+    document.getElementById("btn-topbar-settings")?.addEventListener("click", () => openSettingsAt("general"));
 
     byId<HTMLSelectElement>("setting-wp-source").addEventListener("change", async () => {
         syncWallpaperSourceRows();

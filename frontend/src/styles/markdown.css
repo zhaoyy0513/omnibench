@@ -26,6 +26,12 @@
     gap: 12px;
     min-width: 0;
 }
+.md-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+}
 
 .md-toolbar-actions {
     display: flex;
