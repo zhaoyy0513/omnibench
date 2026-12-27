@@ -15,6 +15,7 @@ declare module "@wailsio/runtime" {
             "docker:buildlog": services$0.LogEvent;
             "docker:log": services$0.LogEvent;
             "docker:term": services$0.TermEvent;
+            "git:autofetch": services$0.GitFetchStatus;
             "settings:migrate-progress": services$0.MigrateProgressEvent;
             "settings:updated": string;
             "window:launcher-close-requested": {};

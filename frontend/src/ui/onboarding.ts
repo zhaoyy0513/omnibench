@@ -7,7 +7,7 @@ import { driver, type DriveStep, type Driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { WindowService } from "../../bindings/omnibench/services";
 
-export type OnboardingWindow = "launcher" | "deploy" | "markdown" | "translator" | "git";
+export type OnboardingWindow = "launcher" | "deploy" | "markdown" | "translator" | "git" | "toolbox";
 
 export type OnboardingTourId =
     | "launcher"
@@ -17,6 +17,9 @@ export type OnboardingTourId =
     | "deploy_nodes"
     | "deploy_project_modal"
     | "deploy_target_modal"
+    | "deploy_sftp"
+    | "deploy_toolbox"
+    | "deploy_compose"
     | "markdown_sidebar"
     | "markdown_editor_ai"
     | "markdown_immersive"
@@ -24,7 +27,9 @@ export type OnboardingTourId =
     | "git_overview"
     | "git_timeline"
     | "git_staging"
-    | "git_submodules";
+    | "git_submodules"
+    | "git_tags"
+    | "git_worktrees";
 
 export interface OnboardingTourMeta {
     id: OnboardingTourId;
@@ -89,6 +94,27 @@ export const ONBOARDING_TOURS: OnboardingTourMeta[] = [
         desc: "手把手讲解 SSH 隧道与 TCP 2375 区别、账号/私钥认证与测试连接，完成后可弹窗试填",
         hasTryIt: true,
     },
+    {
+        id: "deploy_sftp",
+        window: "deploy",
+        group: "容器与多机部署 (Deploy)",
+        title: "远程文件管理 (SFTP)",
+        desc: "在 SSH 服务器上浏览目录、上传下载、在线编辑配置文件与新建目录",
+    },
+    {
+        id: "deploy_toolbox",
+        window: "toolbox",
+        group: "开发者小工具箱 (Toolbox)",
+        title: "开发者小工具箱",
+        desc: "端口查杀、JSON 美化/压缩/AI 修复、Base64 编解码、时间戳转换与进制转换",
+    },
+    {
+        id: "deploy_compose",
+        window: "deploy",
+        group: "容器与多机部署 (Deploy)",
+        title: "Docker Compose 编排管理",
+        desc: "对流水线项目的 compose 文件执行 up / down / restart / pull 并实时查看输出",
+    },
     // 3. Markdown
     {
         id: "markdown_sidebar",
@@ -148,6 +174,20 @@ export const ONBOARDING_TOURS: OnboardingTourMeta[] = [
         title: "子仓库指针同步与按 Hash 批量拉取",
         desc: "讲清父仓 Pull 与子仓偏移原理、一键「Pull + 同步子仓」、Pin 新指针，以及粘贴服务清单按 Hash 批量拉取",
     },
+    {
+        id: "git_tags",
+        window: "git",
+        group: "Git 仓库总控台 (Git)",
+        title: "Tag 管理与文件历史追溯",
+        desc: "创建/删除/推送 Tag，查看单个文件演进历史与逐行 Blame 追责，Cherry-pick 与 Revert 撤销提交",
+    },
+    {
+        id: "git_worktrees",
+        window: "git",
+        group: "Git 仓库总控台 (Git)",
+        title: "Worktree 多工作树并行开发",
+        desc: "一个仓库同时检出多个分支到不同目录，创建、锁定与清理 Worktree",
+    },
 ];
 
 const STORAGE_KEY = "omnibench:onboarding-done-v2";
@@ -166,7 +206,8 @@ export function getCurrentOnboardingWindow(): OnboardingWindow {
         raw === "deploy" ||
         raw === "markdown" ||
         raw === "translator" ||
-        raw === "git"
+        raw === "git" ||
+        raw === "toolbox"
     ) {
         return raw;
     }
@@ -419,15 +460,15 @@ function buildSteps(tourId: OnboardingTourId): DriveStep[] {
                     popover: {
                         title: "欢迎来到 OmniBench 👋",
                         description:
-                            "第一次使用别担心！OmniBench 是一个三合一开发者桌面工作台，把「Docker 多机部署」、「Markdown 文档」和「技术翻译」整合在一起。接下来花 30 秒带你认识主界面，随时可点「跳过」。",
+                            "第一次使用别担心！OmniBench 是一个五合一开发者桌面工作台，把「Docker 多机部署」、「Markdown 文档」、「技术翻译」、「Git 总控台」和「开发者小工具箱」整合在一起。接下来花 30 秒带你认识主界面，随时可点「跳过」。",
                     },
                 },
                 {
                     element: '[data-tour="launcher-tools"]',
                     popover: {
-                        title: "三大独立工具窗口",
+                        title: "五大独立工具窗口",
                         description:
-                            "点击任意卡片都会打开独立的工具窗口，彼此互不干扰、可以同时并排使用。熟练后还可以直接按键盘数字键 1 / 2 / 3 秒开对应工具！",
+                            "点击任意卡片都会打开独立的工具窗口，彼此互不干扰、可以同时并排使用。熟练后还可以直接按键盘数字键 1 ~ 5 秒开对应工具（5 = 开发者小工具箱）！",
                         side: "top",
                         align: "center",
                     },
@@ -790,6 +831,118 @@ function buildSteps(tourId: OnboardingTourId): DriveStep[] {
                 },
             ];
 
+        case "deploy_sftp":
+            return [
+                {
+                    popover: {
+                        title: "远程文件管理 (SFTP) 引导",
+                        description:
+                            "部署完服务经常要上服务器改 nginx 配置、看日志、传文件？这里不用开 Xftp/WinSCP，直接连上你配置好的 SSH 节点就能操作！",
+                    },
+                },
+                {
+                    element: "#sftp-breadcrumb",
+                    popover: {
+                        title: "1. 路径面包屑导航",
+                        description:
+                            "顶部的每一级目录名都可以点击跳转，就像网页链接一样。默认从根目录 / 开始浏览，点文件名即可打开。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+                {
+                    element: "#btn-sftp-upload",
+                    popover: {
+                        title: "2. 上传 / 新建 / 刷新",
+                        description:
+                            "「上传文件」把本机文件传到当前远程目录；「新建目录」支持一次创建多级路径（如 logs/2026）；行内的 ⬇ 按钮把远程文件下载到本机后自动打开所在文件夹。",
+                        side: "bottom",
+                        align: "end",
+                    },
+                },
+                {
+                    element: "#sftp-table-card",
+                    popover: {
+                        title: "3. 在线编辑与删除",
+                        description:
+                            "点文件名或 ✏️ 图标会打开编辑器（支持 Ctrl+S 保存回服务器，适合 2MB 内的配置文件）；🗑 删除目录会递归清空，请务必确认路径！注意：文件管理仅支持 SSH 协议节点。",
+                        side: "top",
+                        align: "center",
+                    },
+                },
+            ];
+
+        case "deploy_toolbox":
+            return [
+                {
+                    popover: {
+                        title: "开发者小工具箱引导",
+                        description:
+                            "日常开发最常遇到的小问题，不用再去百度/开终端拼命令，这里一键搞定！整个工具箱是独立窗口，可从主启动台按数字键 5 秒开。",
+                    },
+                },
+                {
+                    element: '[data-tour="tb-tabs"]',
+                    popover: {
+                        title: "1. 顶部标签页切换工具",
+                        description:
+                            "工具箱共 5 个工具：端口查杀、JSON、Base64、时间戳、进制转换。点击任意标签页即可切换，每次专注一个工具，界面清爽不拥挤。",
+                        side: "bottom",
+                        align: "center",
+                    },
+                },
+                {
+                    element: '[data-tb-tab="port"]',
+                    popover: {
+                        title: "2. 端口占用查杀",
+                        description:
+                            "输入 8080 点「查找占用」，立即看到是谁占了这个端口（协议、PID、进程名、内存），点「结束进程」一键 taskkill /F /T。启动服务报「port already in use」时最有用！留空则列出全部监听端口。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+                {
+                    element: '[data-tb-tab="json"]',
+                    popover: {
+                        title: "3. JSON 美化 / 压缩 / ✨ AI 修复",
+                        description:
+                            "粘贴接口返回的 JSON 点「美化」变可读格式，点「压缩成一行」方便传输对比。语法错误会明确提示，并出现「✨ AI 修复」按钮——点一下就调用全局 AI 智能修复语法错误（只修语法，不动数据）。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+                {
+                    element: '[data-tb-tab="base64"]',
+                    popover: {
+                        title: "4. Base64 编解码",
+                        description:
+                            "完整支持中文与 Emoji 的 UTF-8 Base64 编解码，修 Token、调试接口必用；解码自动兼容 URL 安全变体（- 和 _）。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+                {
+                    element: '[data-tb-tab="ts"]',
+                    popover: {
+                        title: "5. 时间戳双向转换",
+                        description:
+                            "输入 Unix 时间戳自动识别秒/毫秒，给出本地时间（含星期）与 ISO 格式；下方日期选择器可以反向查出时间戳；「当前时间戳」一键取现在时刻并复制。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+                {
+                    element: '[data-tb-tab="radix"]',
+                    popover: {
+                        title: "6. 进制转换",
+                        description:
+                            "输入数值选好进制，一次给出 2/8/10/16 四种表示，支持负数与小数，写位运算、看内存地址时很顺手。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+            ];
+
         case "markdown_sidebar":
             return [
                 {
@@ -908,6 +1061,26 @@ function buildSteps(tourId: OnboardingTourId): DriveStep[] {
                             "选择 Google 或 AI 引擎转译整篇文档，严格保留表格、列表、标题与代码块样式并生成新 .md 文件；转译期间可最小化到右下角后台运行，也可随时点红色「■ 停止转译」立即取消！",
                         side: "bottom",
                         align: "end",
+                    },
+                },
+                {
+                    element: "#md-btn-image-hint",
+                    popover: {
+                        title: "6. 🖼 截图即贴：图片自动内嵌",
+                        description:
+                            "把截图直接 Ctrl+V 粘贴到编辑区，或把图片文件拖进窗口，会自动以 Base64 内嵌到文档中——单个 .md 文件自带全部图片，拷到任何电脑都能完整显示（上限 8MB）。",
+                        side: "bottom",
+                        align: "end",
+                    },
+                },
+                {
+                    element: "#md-btn-export-html",
+                    popover: {
+                        title: "7. 📤 导出 HTML / 打印成 PDF",
+                        description:
+                            "「导出 HTML」生成样式内联的独立网页文件，发给谁都能直接双击打开；「打印 / PDF」调起系统打印对话框，选择「另存为 PDF」即可把文档存成 PDF（自动分页，代码块与表格不会被拦腰截断）。",
+                        side: "bottom",
+                        align: "start",
                     },
                 },
             ];
@@ -1042,6 +1215,16 @@ function buildSteps(tourId: OnboardingTourId): DriveStep[] {
                         align: "end",
                     },
                 },
+                {
+                    element: '[data-tour="tr-glossary-btn"]',
+                    popover: {
+                        title: "6. 📖 术语表：固定译法，团队统一",
+                        description:
+                            "把团队常用术语（如 k8s → Kubernetes、灰度发布 → Canary Release）录入术语表后，AI 直译 / AI 排版 / 文档转译都会强制套用固定译法，再也不会同一个词翻出好几个版本！按需注入提示词，不生效于 Google 引擎。",
+                        side: "bottom",
+                        align: "end",
+                    },
+                },
             ];
 
         case "git_overview":
@@ -1058,7 +1241,7 @@ function buildSteps(tourId: OnboardingTourId): DriveStep[] {
                     popover: {
                         title: "1. 添加或克隆仓库的 5 个入口",
                         description:
-                            "①「克隆」输入远程 HTTPS/SSH 地址拉取新仓库（自动递归子仓，单仓会自动跳过无副作用）；②「扫描目录」选一个总文件夹自动发现全部父/子仓；③「+ 单仓」添加单个文件夹；④ 向上箭头可一键从 Deploy 流水线导入；⑤ 最右侧刷新图标由你主动触发全量重扫。",
+                            "①「克隆」输入远程 HTTPS/SSH 地址拉取新仓库（自动递归子仓，单仓会自动跳过无副作用）；②「扫描目录」选一个总文件夹自动发现仓库；③「单仓」添加单个文件夹；④ 向上箭头可一键从 Deploy 流水线导入；⑤ 最右侧刷新图标由你主动触发全量重扫。",
                         side: "right",
                         align: "start",
                     },
@@ -1068,7 +1251,7 @@ function buildSteps(tourId: OnboardingTourId): DriveStep[] {
                     popover: {
                         title: "2. 仓库树 vs 最近历史（随时来回切换）",
                         description:
-                            "「仓库」标签按父子层级展示所有仓库（自动标注 父 / SUB / 嵌套 / WT 徽章），右键任意仓库可置顶 (Pin)、快速切分支或单独刷新该仓；「历史」标签自动记住最近看过的 15 个仓库，点一下秒切回去！",
+                            "「仓库」标签按目录展示仓库。只有 Git 子模块及其父仓会显示对应徽章，嵌套仓库与 Worktree（WT）单独标识。右键任意仓库可置顶、快速切分支或单独刷新；「历史」标签自动记住最近看过的 15 个仓库，点一下秒切回去！",
                         side: "right",
                         align: "start",
                     },
@@ -1152,6 +1335,119 @@ function buildSteps(tourId: OnboardingTourId): DriveStep[] {
                         title: "告别难记的 submodule 命令",
                         description:
                             "① 顶部「父仓 Pull + 递归同步子仓」一步拉取父仓并把所有子仓切到最新指针；② 表格里可清晰对比每个子仓「当前 Commit」与「父仓锁定 Pin」，支持单点「Pin 新指针到父仓」、「对齐父仓」或「# 按 Hash 拉取」；③ 点「📋 粘贴清单按 Hash 拉取」可直接粘贴远端服务表，用本地或 AI 解析后批量按 Hash 拉取对齐！",
+                        side: "top",
+                        align: "center",
+                    },
+                },
+            ];
+
+        case "deploy_compose":
+            return [
+                {
+                    popover: {
+                        title: "Docker Compose 编排管理引导",
+                        description:
+                            "项目里有 docker-compose.yml？不用再 SSH 上服务器敲 compose 命令，这里选好服务器和目录一键执行，输出实时显示在右侧部署工作台，随时可停止！",
+                    },
+                },
+                {
+                    element: "#compose-action",
+                    popover: {
+                        title: "1. 选择要执行的编排操作",
+                        description:
+                            "up 启动（-d 后台）、down 停止并移除、restart 重启、stop/start 暂停与恢复、pull 拉取最新镜像、logs 查看最近日志。每个操作下方都有中文说明，危险操作（down）会先弹窗确认。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+                {
+                    element: "#compose-path",
+                    popover: {
+                        title: "2. 填写项目根目录",
+                        description:
+                            "填写 Compose 文件所在目录（从流水线卡片点 📚 图标进入会自动带入项目路径）。Compose 文件名留空时 Docker 会自动识别 docker-compose.yml / compose.yaml。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+                {
+                    element: "#compose-build-row",
+                    popover: {
+                        title: "3. 可选：up 时重新构建镜像",
+                        description:
+                            "勾选「附带 --build」后，up 会先按 Dockerfile 重新构建镜像再启动服务，适合刚改完代码的发布场景。只对 up 操作生效。",
+                        side: "top",
+                        align: "start",
+                    },
+                },
+                {
+                    element: "#compose-cmd-preview",
+                    popover: {
+                        title: "4. 执行前确认命令预览",
+                        description:
+                            "这里会实时显示最终将在目标服务器上执行的完整 docker compose 命令，确认无误后点「▶ 运行」，输出会流式打印到右侧部署工作台标签页。",
+                        side: "top",
+                        align: "start",
+                    },
+                },
+            ];
+
+        case "git_tags":
+            return [
+                {
+                    popover: {
+                        title: "Tag 管理与文件追溯引导",
+                        description:
+                            "发布版本要打 Tag？排查「这行代码是谁改的」？这一页全搞定：左边管理版本标签，右边追溯任意文件的演进历史！",
+                    },
+                },
+                {
+                    element: '[data-tour="git-tags"]',
+                    popover: {
+                        title: "1. Tag 标签管理",
+                        description:
+                            "输入名称（如 v1.2.0）点「创建」，填附注说明则生成带作者时间的附注 Tag；创建后点行内 ⬆ 推送到 origin，队友才能看到；「推送全部」一键上传所有本地 Tag。⚠ 删除 Tag 只删本地，不影响远端。",
+                        side: "right",
+                        align: "start",
+                    },
+                },
+                {
+                    element: '[data-tour="git-file-trail"]',
+                    popover: {
+                        title: "2. 文件追溯：历史 + Blame",
+                        description:
+                            "输入仓库内相对路径（或点上方「当前有改动」的文件）点「追溯」：「提交历史」用 git log --follow 列出改过此文件的所有提交（文件改名也能追踪，点任意一条可直接跳到该提交详情）；「逐行 Blame」显示每一行最后是谁在哪次提交改的。",
+                        side: "left",
+                        align: "start",
+                    },
+                },
+                {
+                    element: '[data-tour="git-autofetch"]',
+                    popover: {
+                        title: "3. 顶栏的「自动拉取」",
+                        description:
+                            "开启后 OmniBench 在后台按设定间隔自动 git fetch 所有仓库（只更新远端信息，不动你的工作区），发现落后时在这里亮红点提醒你手动 Pull。",
+                        side: "bottom",
+                        align: "start",
+                    },
+                },
+            ];
+
+        case "git_worktrees":
+            return [
+                {
+                    popover: {
+                        title: "Worktree 多工作树引导",
+                        description:
+                            "还在为「改 bug 时不敢切分支打断现有开发」发愁？git worktree 让同一个仓库同时检出多个分支到不同文件夹，互不干扰！",
+                    },
+                },
+                {
+                    element: '[data-tour="git-worktrees"]',
+                    popover: {
+                        title: "Worktree 全流程",
+                        description:
+                            "顶部显示主工作区当前分支；下方填写目标目录（可点「浏览」选文件夹）、可选填新分支名与起点（分支/Tag/Hash）后点「创建」，即在新目录检出一份独立工作区。行内 🔒 锁定防误删，🗑 删除时若工作树有未提交改动会询问是否强制。随时点「在资源管理器中打开」直达对应目录。",
                         side: "top",
                         align: "center",
                     },

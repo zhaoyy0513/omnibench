@@ -14,16 +14,23 @@ import (
 	"os/exec"
 	"strings"
 
+	"omnibench/internal/dockercli"
 	"omnibench/internal/sshx"
 	"omnibench/internal/target"
 )
+
+var resolveDockerCLI = dockercli.Resolve
 
 // localCommand builds the exec.Cmd for either the true local target or a
 // tcp-connected remote: both run the docker binary installed on this
 // machine, the only difference being whether DOCKER_HOST points it at a
 // remote daemon.
-func localCommand(ctx context.Context, t target.Target, args []string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "docker", args...)
+func localCommand(ctx context.Context, t target.Target, args []string) (*exec.Cmd, error) {
+	dockerPath, err := resolveDockerCLI()
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, dockerPath, args...)
 	// Suppress the flashing cmd box: on Windows a GUI-process child without
 	// this flag allocates its own console (one black window per docker
 	// command, per poll). No-op on other platforms.
@@ -41,7 +48,7 @@ func localCommand(ctx context.Context, t target.Target, args []string) *exec.Cmd
 		env = append(env, fmt.Sprintf("DOCKER_HOST=tcp://%s:%d", t.Host, port))
 	}
 	cmd.Env = append(os.Environ(), env...)
-	return cmd
+	return cmd, nil
 }
 
 // usesSSH reports whether commands for t must go over an SSH session rather
@@ -55,7 +62,10 @@ func usesSSH(t target.Target) bool {
 // pooled connection (see sshx.Pool) -- one handshake, many commands.
 func Run(ctx context.Context, t target.Target, args ...string) (string, error) {
 	if !usesSSH(t) {
-		cmd := localCommand(ctx, t, args)
+		cmd, err := localCommand(ctx, t, args)
+		if err != nil {
+			return "", fmt.Errorf("docker %s: %w", strings.Join(args, " "), err)
+		}
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return string(out), fmt.Errorf("docker %s: %w\n%s", strings.Join(args, " "), err, out)
@@ -91,7 +101,10 @@ func Run(ctx context.Context, t target.Target, args ...string) (string, error) {
 // pool detects a dead connection and re-dials on the next call.
 func Stream(ctx context.Context, t target.Target, onLine func(string), args ...string) error {
 	if !usesSSH(t) {
-		cmd := localCommand(ctx, t, args)
+		cmd, err := localCommand(ctx, t, args)
+		if err != nil {
+			return fmt.Errorf("docker %s: %w", strings.Join(args, " "), err)
+		}
 		return streamLocal(cmd, onLine)
 	}
 

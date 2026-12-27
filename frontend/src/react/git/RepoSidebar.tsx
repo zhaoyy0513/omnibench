@@ -12,6 +12,7 @@ import {
     GitFork,
     LayoutGrid,
     Pin,
+    Plus,
     RefreshCw,
     Search,
     Terminal,
@@ -20,6 +21,7 @@ import {
     X,
 } from "lucide-react";
 import type { RepoNode, RepoSource, WorkspaceSnapshot } from "../../../bindings/omnibench/internal/gitops/models";
+import { RepoKindBadge } from "./RepoKindBadge";
 import { Button } from "../../components/ui/Button";
 
 export interface GitHistoryItem {
@@ -53,39 +55,6 @@ export interface RepoSidebarProps {
     onOpenTerminal: (repoPath: string) => void;
     onCopyPath: (repoPath: string) => void;
     onRemoveSource: (source: RepoSource) => void;
-}
-
-function kindBadge(node: RepoNode): React.ReactNode {
-    switch (node.kind) {
-        case "parent": {
-            const totalKids = (node.submoduleCount || 0) + (node.nestedCount || 0);
-            return (
-                <span className="git-kind-badge git-kind-parent" title="父仓库（自动识别到子仓库）">
-                    父{totalKids > 0 ? `·${totalKids}子` : ""}
-                </span>
-            );
-        }
-        case "submodule":
-            return (
-                <span className="git-kind-badge git-kind-submodule" title="Git Submodule 子仓库">
-                    SUB
-                </span>
-            );
-        case "nested":
-            return (
-                <span className="git-kind-badge git-kind-nested" title="嵌套独立 Git 子仓库">
-                    嵌套
-                </span>
-            );
-        case "worktree":
-            return (
-                <span className="git-kind-badge git-kind-worktree" title="Git Worktree 分支工作目录">
-                    WT
-                </span>
-            );
-        default:
-            return null;
-    }
 }
 
 export function RepoSidebar({
@@ -195,7 +164,7 @@ export function RepoSidebar({
                     <div className="git-repo-main">
                         <div className="git-repo-name-row">
                             <span className="git-repo-name">{node.name}</span>
-                            {kindBadge(node)}
+                            <RepoKindBadge repo={node} />
                             {node.pinned && keyPrefix !== "pin" && (
                                 <Pin className="w-2.5 h-2.5 text-amber-400 shrink-0 fill-amber-400" />
                             )}
@@ -220,7 +189,7 @@ export function RepoSidebar({
                                     ↓{node.behind}
                                 </span>
                             )}
-                            {node.submoduleDrift > 0 && (
+                            {node.submoduleCount > 0 && node.submoduleDrift > 0 && (
                                 <span className="git-stat-dot git-stat-drift" title={`${node.submoduleDrift} 个子仓指针偏移或未初始化`}>
                                     ⚠{node.submoduleDrift}子
                                 </span>
@@ -261,7 +230,7 @@ export function RepoSidebar({
     return (
         <aside className="git-sidebar" data-tour="git-sidebar">
             <div className="git-sidebar-head">
-                <div className="flex items-center gap-1 flex-wrap" data-tour="git-sidebar-actions">
+                <div className="git-sidebar-actions" data-tour="git-sidebar-actions" role="group" aria-label="仓库操作">
                     <Button
                         variant="primary"
                         size="xs"
@@ -277,7 +246,7 @@ export function RepoSidebar({
                         size="xs"
                         disabled={loading}
                         onClick={onAddWorkspace}
-                        title="添加本地工作区根目录，自动扫描所有父/子仓库与 Worktree"
+                        title="扫描目录中的 Git 仓库与 Worktree"
                     >
                         {loading ? (
                             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -293,13 +262,15 @@ export function RepoSidebar({
                         onClick={onAddSingleRepo}
                         title="添加本地单个项目文件夹"
                     >
-                        <span>+ 单仓</span>
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>单仓</span>
                     </Button>
                     <Button
                         variant="ghost"
                         size="xs"
                         disabled={loading}
                         onClick={onImportFromDeploy}
+                        aria-label="从 Deploy 导入仓库"
                         title="从 Deploy 流水线一键导入已有项目目录"
                     >
                         <Upload className="w-3.5 h-3.5" />
@@ -310,7 +281,7 @@ export function RepoSidebar({
                         onClick={onRefresh}
                         disabled={loading}
                         title="手动全量重新扫描所有仓库的最新 Git 状态"
-                        className="ml-auto"
+                        aria-label="刷新所有仓库"
                     >
                         <RefreshCw className={`w-3.5 h-3.5${loading ? " animate-spin" : ""}`} />
                     </Button>
@@ -387,7 +358,7 @@ export function RepoSidebar({
                             <div className="px-3 py-8 text-center text-[11.8px] text-[var(--text-faint)] leading-relaxed">
                                 暂无访问历史。
                                 <br />
-                                点击任意仓库后会自动记录在这里，方便在多个父/子仓库间一键来回切换！
+                                点击仓库后会自动记录在这里，方便快速切换。
                             </div>
                         ) : (
                             history
@@ -410,7 +381,7 @@ export function RepoSidebar({
                                             <div className="git-repo-main">
                                                 <div className="git-repo-name-row">
                                                     <span className="git-repo-name">{liveRepo?.name || h.name}</span>
-                                                    {liveRepo && kindBadge(liveRepo)}
+                                                    {liveRepo && <RepoKindBadge repo={liveRepo} />}
                                                 </div>
                                                 <div className="git-repo-meta-row">
                                                     <span className="git-branch-pill">
@@ -454,7 +425,7 @@ export function RepoSidebar({
                             <div className="px-3 py-8 text-center text-[12px] text-[var(--text-faint)] leading-relaxed">
                                 尚未添加任何项目工作区。
                                 <br />
-                                点击上方「克隆」拉取远程仓库，或「扫描目录」选择本机文件夹，自动识别父仓、Submodule 子仓、嵌套子仓与 Worktree！
+                                点击上方「克隆」拉取远程仓库，或「扫描目录」选择本机文件夹，自动发现本地 Git 仓库。
                             </div>
                         ) : (
                             sources.map((src) => {

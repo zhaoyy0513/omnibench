@@ -24,6 +24,11 @@ export const DockerLog = "docker:log";
 export const DockerTerm = "docker:term";
 
 /**
+ * Name of the custom event "git:autofetch".
+ */
+export const GitAutofetch = "git:autofetch";
+
+/**
  * Name of the custom event "settings:migrate-progress".
  */
 export const SettingsMigrateProgress = "settings:migrate-progress";

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ListCommits loads a page of commits with SVG branch-lane coordinates and ref badges.
@@ -415,4 +416,138 @@ func GetWorkingFileDiff(ctx context.Context, repoDir, filePath string, staged bo
 	// Untracked file fallback: show preview with diff-style + prefix
 	fullDiff, _ := RunGit(ctx, repoDir, "diff", "--no-index", "--no-color", "/dev/null", filePath)
 	return fullDiff, nil
+}
+
+// FileHistoryEntry is one commit that touched a specific file.
+type FileHistoryEntry struct {
+	Hash     string `json:"hash"`
+	ShortHash string `json:"shortHash"`
+	Author   string `json:"author"`
+	RelTime  string `json:"relTime"`
+	IsoTime  string `json:"isoTime"`
+	Subject  string `json:"subject"`
+	Status   string `json:"status"` // "A" added, "M" modified, "D" deleted in that commit
+}
+
+// ListFileHistory returns commits touching filePath, newest first.
+func ListFileHistory(ctx context.Context, repoDir, filePath string, limit int) ([]FileHistoryEntry, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	out, err := RunGit(ctx, repoDir, "log", "--follow",
+		fmt.Sprintf("-n%d", limit),
+		"--name-status",
+		"--format=%H\x1f%h\x1f%an\x1f%cr\x1f%aI\x1f%s",
+		"--", filePath)
+	if err != nil {
+		return nil, err
+	}
+	var entries []FileHistoryEntry
+	sc := bufio.NewScanner(strings.NewReader(out))
+	for sc.Scan() {
+		parts := strings.SplitN(sc.Text(), "\x1f", 6)
+		if len(parts) >= 6 {
+			entries = append(entries, FileHistoryEntry{
+				Hash:      parts[0],
+				ShortHash: parts[1],
+				Author:    parts[2],
+				RelTime:   parts[3],
+				IsoTime:   parts[4],
+				Subject:   parts[5],
+			})
+			continue
+		}
+		// name-status line follows its commit header
+		if len(entries) > 0 && strings.TrimSpace(sc.Text()) != "" {
+			last := &entries[len(entries)-1]
+			fields := strings.Fields(sc.Text())
+			if len(fields) >= 2 {
+				last.Status = fields[0]
+			}
+		}
+	}
+	return entries, nil
+}
+
+// BlameLine is one line of `git blame` output for a file.
+type BlameLine struct {
+	Hash     string `json:"hash"`
+	ShortHash string `json:"shortHash"`
+	Author   string `json:"author"`
+	RelTime  string `json:"relTime"`
+	LineNo   int    `json:"lineNo"`
+	Content  string `json:"content"`
+}
+
+// GetFileBlame returns per-line authorship for filePath.
+func GetFileBlame(ctx context.Context, repoDir, filePath string) ([]BlameLine, error) {
+	out, err := RunGit(ctx, repoDir, "blame", "--porcelain", "--", filePath)
+	if err != nil {
+		return nil, err
+	}
+	type commitMeta struct {
+		short  string
+		author string
+		time   string
+	}
+	meta := map[string]*commitMeta{}
+	var lines []BlameLine
+	sc := bufio.NewScanner(strings.NewReader(out))
+	sc.Buffer(make([]byte, 256*1024), 4*1024*1024)
+	// blame --porcelain emits, per line: a "<40-hex> <orig> [<final> [<n>]]"
+	// header, followed (first time this commit appears) by metadata lines
+	// (author, author-time, ...), and finally a "\t<content>" line.
+	sectionCommit := "" // commit hash whose metadata block we are inside
+	for sc.Scan() {
+		line := sc.Text()
+		if strings.HasPrefix(line, "\t") {
+			// Content line for the most recent blame header
+			if n := len(lines); n > 0 {
+				lines[n-1].Content = strings.TrimPrefix(line, "\t")
+				lines[n-1].ShortHash = meta[lines[n-1].Hash].short
+				lines[n-1].Author = meta[lines[n-1].Hash].author
+				lines[n-1].RelTime = meta[lines[n-1].Hash].time
+			}
+			sectionCommit = ""
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && len(fields[0]) == 40 && isAllHex(fields[0]) {
+			finalNo := fields[1]
+			if len(fields) >= 3 {
+				finalNo = fields[2]
+			}
+			no, _ := strconv.Atoi(finalNo)
+			if _, ok := meta[fields[0]]; !ok {
+				meta[fields[0]] = &commitMeta{short: fields[0][:8]}
+			}
+			lines = append(lines, BlameLine{Hash: fields[0], LineNo: no})
+			sectionCommit = fields[0]
+			continue
+		}
+		// Metadata line inside the current commit block
+		if sectionCommit == "" {
+			continue
+		}
+		m := meta[sectionCommit]
+		switch {
+		case strings.HasPrefix(line, "author "):
+			m.author = strings.TrimPrefix(line, "author ")
+		case strings.HasPrefix(line, "author-time "):
+			ts := strings.TrimPrefix(line, "author-time ")
+			if n, e := strconv.ParseInt(ts, 10, 64); e == nil {
+				m.time = time.Unix(n, 0).Format("2006-01-02")
+			}
+		}
+	}
+	return lines, nil
+}
+
+func isAllHex(s string) bool {
+	for _, c := range s {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
 }

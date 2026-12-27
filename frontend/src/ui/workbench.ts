@@ -9,6 +9,7 @@ import { SearchAddon } from "@xterm/addon-search";
 
 import {
     BuildService,
+    ComposeService,
     DockerService,
     SettingsService,
     TerminalService,
@@ -53,6 +54,8 @@ interface WorkbenchTab {
     shell?: string;
     projectId?: string;
     taskKey?: string;
+    /** True when this streaming task is a `docker compose` lifecycle command. */
+    compose?: boolean;
     project?: Project;
     showPostBuild?: boolean;
     postBuildBusy?: boolean;
@@ -432,8 +435,14 @@ export function closeTab(id: string) {
     if (!tab) return;
 
     if (tab.status === "running") {
-        if (tab.kind === "logs" || tab.kind === "task") {
+        if (tab.kind === "logs") {
             void DockerService.StopLogs(tab.id).catch(() => {});
+        } else if (tab.kind === "task") {
+            if (tab.compose) {
+                void ComposeService.StopCompose(tab.id).catch(() => {});
+            } else {
+                void DockerService.StopLogs(tab.id).catch(() => {});
+            }
         } else if (tab.kind === "build") {
             void BuildService.StopBuild(tab.id).catch(() => {});
         } else if (tab.kind === "exec") {
@@ -860,6 +869,77 @@ export async function openImageTransfer(
 }
 
 // ============================================================================
+// Docker Compose Lifecycle (up / down / restart / stop / start / pull / logs)
+// ============================================================================
+
+export const COMPOSE_ACTION_LABELS: Record<string, string> = {
+    up: "启动编排 (up -d)",
+    down: "停止并移除 (down)",
+    restart: "重启服务 (restart)",
+    stop: "暂停服务 (stop)",
+    start: "启动已有服务 (start)",
+    pull: "拉取最新镜像 (pull)",
+    logs: "查看编排日志 (logs)",
+};
+
+export async function openComposeAction(opts: {
+    targetId: string;
+    action: string;
+    projectPath: string;
+    composeFile?: string;
+    services?: string;
+    build?: boolean;
+}): Promise<void> {
+    const tgt = state.targets.find((t) => t.id === opts.targetId);
+    const tgtName = displayTargetName(tgt);
+    const label = COMPOSE_ACTION_LABELS[opts.action] || `compose ${opts.action}`;
+    const taskKey = `compose:${opts.targetId}:${opts.action}:${opts.projectPath}`;
+
+    for (const existing of tabs.values()) {
+        if (
+            existing.kind === "task" &&
+            existing.compose &&
+            existing.status === "running" &&
+            existing.taskKey === taskKey
+        ) {
+            focusExistingTab(existing, `Compose「${label}」正在执行中，已为你定位到实时日志`);
+            return;
+        }
+    }
+
+    const reqId = `compose:${opts.targetId}:${opts.action}:${Date.now()}`;
+    const tab = createBaseTab({
+        id: reqId,
+        kind: "task",
+        title: `Compose · ${opts.action}`,
+        subtitle: `docker compose ${opts.action} @ ${tgtName}`,
+        targetId: opts.targetId,
+        interactive: false,
+    });
+    tab.compose = true;
+    tab.taskKey = taskKey;
+    renderToolbar();
+    setWorkbenchMaximized(true);
+
+    try {
+        await ComposeService.RunCompose(
+            opts.targetId,
+            opts.action,
+            opts.projectPath,
+            opts.composeFile || "",
+            opts.services || "",
+            Boolean(opts.build),
+            reqId,
+        );
+    } catch (err) {
+        tab.status = "error";
+        tab.term.writeln(`\x1b[31mCompose「${label}」启动失败: ${describeError(err)}\x1b[0m`);
+        renderTabBar();
+        renderToolbar();
+    }
+}
+
+// ============================================================================
 // Post-Build Deploy Bar (Lossless Replace OR New Container Run)
 // ============================================================================
 
@@ -1153,7 +1233,8 @@ export function initWorkbench() {
         if (tab.kind === "build") {
             await BuildService.StopBuild(tab.id);
         } else if (tab.kind === "task") {
-            await DockerService.StopLogs(tab.id);
+            if (tab.compose) await ComposeService.StopCompose(tab.id);
+            else await DockerService.StopLogs(tab.id);
         }
         tab.status = "done";
         tab.term.writeln(`\r\n\x1b[33m⚠ 已手动停止任务\x1b[0m`);

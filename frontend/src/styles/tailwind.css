@@ -56,6 +56,13 @@
 .et-glass-card {
     background: var(--bg-surface);
 }
+/* Solid opaque surface for floating overlays (glossary slide-over etc.) —
+   stays fully readable even with a wallpaper + panel transparency. */
+.et-solid-card {
+    background: var(--bg-elevated) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
 body.has-bg .et-glass-card {
     background: rgba(var(--panel-rgb), var(--panel-alpha)) !important;
     backdrop-filter: blur(var(--panel-blur, 0px)) !important;

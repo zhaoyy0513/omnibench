@@ -15,13 +15,15 @@ function configure() {
         "docker:buildlog": $$createType0,
         "docker:log": $$createType0,
         "docker:term": $$createType1,
-        "settings:migrate-progress": $$createType2,
+        "git:autofetch": $$createType2,
+        "settings:migrate-progress": $$createType3,
     }));
 }
 
 // Private type creation functions
 const $$createType0 = services$0.LogEvent.createFrom;
 const $$createType1 = services$0.TermEvent.createFrom;
-const $$createType2 = services$0.MigrateProgressEvent.createFrom;
+const $$createType2 = services$0.GitFetchStatus.createFrom;
+const $$createType3 = services$0.MigrateProgressEvent.createFrom;
 
 configure();

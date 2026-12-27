@@ -3,11 +3,13 @@
 
 export {
     BatchOpItem,
+    BlameLine,
     BranchInfo,
     CommitDetail,
     CommitItem,
     CommitListResult,
     DiffFile,
+    FileHistoryEntry,
     GraphEdge,
     ManifestMatch,
     ManifestTarget,
@@ -18,7 +20,9 @@ export {
     SourceKind,
     StashEntry,
     SubmoduleInfo,
+    TagInfo,
     WorkingFile,
     WorkingStatus,
-    WorkspaceSnapshot
+    WorkspaceSnapshot,
+    WorktreeInfo
 } from "./models.js";

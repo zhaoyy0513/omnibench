@@ -5,7 +5,6 @@ package dockerexec
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"syscall"
@@ -14,6 +13,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"omnibench/internal/dockercli"
 	"omnibench/internal/target"
 )
 
@@ -28,9 +28,9 @@ type conptySession struct {
 }
 
 func startLocalPTY(t target.Target, containerID, shell string, cols, rows int, onOutput func(string)) (Session, error) {
-	dockerPath, err := exec.LookPath("docker")
+	dockerPath, err := dockercli.Resolve()
 	if err != nil {
-		return nil, fmt.Errorf("未找到本机 docker 可执行文件: %w", err)
+		return nil, err
 	}
 
 	var ptyInRead, hostInWrite windows.Handle

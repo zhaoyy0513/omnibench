@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"omnibench/internal/appdata"
@@ -17,6 +18,12 @@ type Store struct {
 	dir  string
 	path string
 	data Data
+}
+
+// TranslateGlossaryEntry pins one source term to a fixed translation.
+type TranslateGlossaryEntry struct {
+	Term        string `json:"term"`
+	Translation string `json:"translation"`
 }
 
 type Data struct {
@@ -51,17 +58,21 @@ type Data struct {
 	// Wallpaper & Smart Crystal / Glass Adaptation
 	BackgroundImage         string `json:"backgroundImage,omitempty"`
 	PreviousBackgroundImage string `json:"previousBackgroundImage,omitempty"`
-	BackgroundOpacity       int    `json:"backgroundOpacity,omitempty"` // 5..100, default 85
-	BackgroundBlur       int    `json:"backgroundBlur,omitempty"`       // 0..24 px, default 0
-	BackgroundFit           string `json:"backgroundFit,omitempty"`        // "cover" | "contain-blur" | "auto"
-	BackgroundPosX          int    `json:"backgroundPosX,omitempty"`       // 1..100 horizontal focal %, default 50
-	BackgroundPosY          int    `json:"backgroundPosY,omitempty"`       // 1..100 vertical focal %, default 32
-	BackgroundZoom          int    `json:"backgroundZoom,omitempty"`       // 100..180 zoom %, default 100
-	BackgroundScope         string `json:"backgroundScope,omitempty"`      // "full" | "right"
-	PanelOpacity         int    `json:"panelOpacity,omitempty"`         // legacy field kept for compat
-	PanelTransparency    int    `json:"panelTransparency,omitempty"`    // 5..96 (higher = MORE see-through!), default 78
-	PanelBlur            int    `json:"panelBlur,omitempty"`            // 0..16 px (0 = crystal clear, >0 = frosted glass)
-	DisableSmartContrast bool   `json:"disableSmartContrast,omitempty"` // auto luminance/contrast assist
+	// ModuleWallpapers stores per-module wallpaper overrides (module id →
+	// image data URL). Modules without an entry follow BackgroundImage —
+	// the launcher wallpaper. Launcher itself never has an override.
+	ModuleWallpapers     map[string]string `json:"moduleWallpapers,omitempty"`
+	BackgroundOpacity    int               `json:"backgroundOpacity,omitempty"`    // 5..100, default 85
+	BackgroundBlur       int               `json:"backgroundBlur,omitempty"`       // 0..24 px, default 0
+	BackgroundFit        string            `json:"backgroundFit,omitempty"`        // "cover" | "contain-blur" | "auto"
+	BackgroundPosX       int               `json:"backgroundPosX,omitempty"`       // 1..100 horizontal focal %, default 50
+	BackgroundPosY       int               `json:"backgroundPosY,omitempty"`       // 1..100 vertical focal %, default 32
+	BackgroundZoom       int               `json:"backgroundZoom,omitempty"`       // 100..180 zoom %, default 100
+	BackgroundScope      string            `json:"backgroundScope,omitempty"`      // "full" | "right"
+	PanelOpacity         int               `json:"panelOpacity,omitempty"`         // legacy field kept for compat
+	PanelTransparency    int               `json:"panelTransparency,omitempty"`    // 5..96 (higher = MORE see-through!), default 78
+	PanelBlur            int               `json:"panelBlur,omitempty"`            // 0..16 px (0 = crystal clear, >0 = frosted glass)
+	DisableSmartContrast bool              `json:"disableSmartContrast,omitempty"` // auto luminance/contrast assist
 
 	// Random Wallpaper Discovery Source
 	WallpaperSource    string `json:"wallpaperSource,omitempty"`    // "cn_acg" | "wallhaven" | "local_dir" | "custom"
@@ -77,38 +88,39 @@ type Data struct {
 	LogExportDir      string `json:"logExportDir,omitempty"`      // default folder when exporting logs
 
 	// Global AI Configuration (shared by Translator and future AI-powered tools)
-	AIProtocol            string `json:"aiProtocol,omitempty"`            // "openai" | "responses" | "anthropic"
-	AIBaseURL             string `json:"aiBaseUrl,omitempty"`             // Base URL e.g. https://api.openai.com/v1
-	AIAPIKey              string `json:"aiApiKey,omitempty"`              // API Key
-	AIModel               string `json:"aiModel,omitempty"`               // Global default model e.g. gpt-4o-mini / glm-4-flash / auto/glm-5.4
-	TranslateAIModel      string `json:"translateAiModel,omitempty"`      // Optional per-tool override for Translator
-	TranslateSystemPrompt string `json:"translateSystemPrompt,omitempty"` // Custom translator context / system prompt
-	TranslateAIEnabled    bool   `json:"translateAiEnabled,omitempty"`    // Remember whether AI toggle is ON in Translator
+	AIProtocol            string                   `json:"aiProtocol,omitempty"`            // "openai" | "responses" | "anthropic"
+	AIBaseURL             string                   `json:"aiBaseUrl,omitempty"`             // Base URL e.g. https://api.openai.com/v1
+	AIAPIKey              string                   `json:"aiApiKey,omitempty"`              // API Key
+	AIModel               string                   `json:"aiModel,omitempty"`               // Global default model e.g. gpt-4o-mini / glm-4-flash / auto/glm-5.4
+	TranslateAIModel      string                   `json:"translateAiModel,omitempty"`      // Optional per-tool override for Translator
+	TranslateSystemPrompt string                   `json:"translateSystemPrompt,omitempty"` // Custom translator context / system prompt
+	TranslateAIEnabled    bool                     `json:"translateAiEnabled,omitempty"`    // Remember whether AI toggle is ON in Translator
+	TranslateGlossary     []TranslateGlossaryEntry `json:"translateGlossary,omitempty"`     // Terminology table applied to AI translations
 }
 
 func defaultData() Data {
 	return Data{
-		Language:        "system",
-		Theme:           "system",
-		UiDensity:           "standard",
-		DockPosition:        "bottom",
-		LauncherCloseAction: "ask",
-		PollIntervalSec: 5,
-		ConnTimeoutSec:  5,
-		TermFontSize:    13,
-		DefaultLogTail:    "500",
-		DefaultShell:      "auto",
-		BackgroundFit:     "cover",
-		BackgroundPosX:    50,
-		BackgroundPosY:    32,
-		BackgroundZoom:    100,
-		BackgroundScope:   "full",
-		PanelTransparency: 78,
-		PanelBlur:         0,
-		WallpaperSource:   "cn_acg",
-		AIProtocol:        "openai",
-		AIBaseURL:         "https://api.openai.com/v1",
-		AIModel:           "gpt-4o-mini",
+		Language:              "system",
+		Theme:                 "system",
+		UiDensity:             "standard",
+		DockPosition:          "bottom",
+		LauncherCloseAction:   "ask",
+		PollIntervalSec:       5,
+		ConnTimeoutSec:        5,
+		TermFontSize:          13,
+		DefaultLogTail:        "500",
+		DefaultShell:          "auto",
+		BackgroundFit:         "cover",
+		BackgroundPosX:        50,
+		BackgroundPosY:        32,
+		BackgroundZoom:        100,
+		BackgroundScope:       "full",
+		PanelTransparency:     78,
+		PanelBlur:             0,
+		WallpaperSource:       "cn_acg",
+		AIProtocol:            "openai",
+		AIBaseURL:             "https://api.openai.com/v1",
+		AIModel:               "gpt-4o-mini",
 		TranslateSystemPrompt: "你是一位资深软件工程师兼专业技术翻译。请将用户输入精准翻译为目标语言：保留代码标识符、变量名、命令行、API 路径与常见技术专有名词不乱翻，保持原有段落与格式，只输出译文本身，不要添加额外解释。",
 	}
 }
@@ -180,6 +192,59 @@ func normalize(d *Data) {
 	if d.TranslateSystemPrompt == "" {
 		d.TranslateSystemPrompt = "你是一位资深软件工程师兼专业技术翻译。请将用户输入精准翻译为目标语言：保留代码标识符、变量名、命令行、API 路径与常见技术专有名词不乱翻，保持原有段落与格式，只输出译文本身，不要添加额外解释。"
 	}
+	// Per-module wallpaper overrides: drop unknown modules and empty values so
+	// cleared entries disappear instead of shadowing the launcher wallpaper.
+	if d.ModuleWallpapers != nil {
+		cleaned := make(map[string]string, len(d.ModuleWallpapers))
+		for mod, url := range d.ModuleWallpapers {
+			if ValidWallpaperModules[mod] && url != "" {
+				cleaned[mod] = url
+			}
+		}
+		if len(cleaned) == 0 {
+			cleaned = nil
+		}
+		d.ModuleWallpapers = cleaned
+	}
+}
+
+// ValidWallpaperModules lists the module ids that may hold an independent
+// wallpaper. The launcher is included for symmetry; its image IS the
+// launcher wallpaper, so overrides for it are never stored.
+var ValidWallpaperModules = map[string]bool{
+	"launcher":   true,
+	"deploy":     true,
+	"markdown":   true,
+	"translator": true,
+	"git":        true,
+	"toolbox":    true,
+}
+
+// SetModuleWallpaper stores (or, with an empty dataURL, clears) an
+// independent wallpaper override for one module window.
+func (s *Store) SetModuleWallpaper(module, dataURL string) error {
+	if !ValidWallpaperModules[module] {
+		return fmt.Errorf("未知的工具模块: %s", module)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.load(); err != nil {
+		return err
+	}
+	if dataURL == "" {
+		if s.data.ModuleWallpapers != nil {
+			delete(s.data.ModuleWallpapers, module)
+			if len(s.data.ModuleWallpapers) == 0 {
+				s.data.ModuleWallpapers = nil
+			}
+		}
+		return s.persist()
+	}
+	if s.data.ModuleWallpapers == nil {
+		s.data.ModuleWallpapers = make(map[string]string, 2)
+	}
+	s.data.ModuleWallpapers[module] = dataURL
+	return s.persist()
 }
 
 func NewStore() (*Store, error) {
@@ -265,6 +330,11 @@ func (s *Store) SaveAll(next Data, keepExistingBg bool) (Data, error) {
 		next.BackgroundImage = s.data.BackgroundImage
 		next.PreviousBackgroundImage = s.data.PreviousBackgroundImage
 	}
+	// Per-module wallpaper overrides survive every lightweight save path; a
+	// payload may only replace them by carrying an explicit non-nil map.
+	if next.ModuleWallpapers == nil {
+		next.ModuleWallpapers = s.data.ModuleWallpapers
+	}
 	normalize(&next)
 	if next.WallpaperLocalDir == "" {
 		next.WallpaperLocalDir = s.DefaultWallpaperDir()
@@ -274,6 +344,39 @@ func (s *Store) SaveAll(next Data, keepExistingBg bool) (Data, error) {
 		return Data{}, err
 	}
 	return s.data, nil
+}
+
+// SetTranslateGlossary replaces the translator terminology table. Entries are
+// trimmed, rows with an empty term or translation are dropped, and duplicate
+// terms (case-insensitive) keep only their first occurrence.
+func (s *Store) SetTranslateGlossary(entries []TranslateGlossaryEntry) ([]TranslateGlossaryEntry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.load(); err != nil {
+		return nil, err
+	}
+
+	normalized := make([]TranslateGlossaryEntry, 0, len(entries))
+	seen := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		term := strings.TrimSpace(e.Term)
+		tr := strings.TrimSpace(e.Translation)
+		if term == "" || tr == "" {
+			continue
+		}
+		key := strings.ToLower(term)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		normalized = append(normalized, TranslateGlossaryEntry{Term: term, Translation: tr})
+	}
+
+	s.data.TranslateGlossary = normalized
+	if err := s.persist(); err != nil {
+		return nil, err
+	}
+	return normalized, nil
 }
 
 func (s *Store) SetLanguage(lang string) error {

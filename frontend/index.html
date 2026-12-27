@@ -1,9 +1,26 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
     <title>OmniBench</title>
+    <script>
+        // Anti-flash: resolve the theme BEFORE first paint (window background
+        // colour set by Go already matches; this keeps the CSS tokens in sync
+        // so the page never starts on dark tokens then jumps to light).
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem("omnibench-theme"); } catch (e) { /* ignore */ }
+            if (t !== "light" && t !== "dark") {
+                try {
+                    t = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+                } catch (e) {
+                    t = "light";
+                }
+            }
+            document.documentElement.setAttribute("data-theme", t);
+        })();
+    </script>
 </head>
 <body>
 
@@ -62,6 +79,12 @@
                 </span>
                 <span class="nav-item-label" data-i18n="nav.nodes">服务器节点</span>
                 <span id="badge-nodes" class="nav-badge">1</span>
+            </button>
+            <button id="nav-sftp" class="nav-item" type="button" title="远程文件管理（SFTP）">
+                <span class="nav-icon-tile tile-violet">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="17" x2="12" y2="11"/><polyline points="9 14 12 11 15 14"/></svg>
+                </span>
+                <span class="nav-item-label">文件管理</span>
             </button>
         </nav>
 
@@ -124,13 +147,11 @@
                 </div>
                 <div class="context-bar-right">
                     <span id="context-host-hint" class="status-meta">Local Docker Engine</span>
-                    <button id="btn-random-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机获取一张新壁纸并预览，满意后再替换">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg>
-                        <span>换壁纸</span>
+                    <button id="btn-random-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机换壁纸">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/></svg>
                     </button>
-                    <button id="btn-peek-wallpaper" class="btn btn-ghost btn-xs peek-wallpaper-btn" type="button" title="暂时隐去面板欣赏完整壁纸（再次点击恢复）">
+                    <button id="btn-peek-wallpaper" class="btn btn-ghost btn-xs peek-wallpaper-btn" type="button" title="隐藏面板欣赏壁纸（再次点击恢复）">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-                        <span>赏图</span>
                     </button>
                     <button id="btn-topbar-settings" class="btn btn-ghost btn-xs" type="button" title="偏好设置（AI / 主题 / 壁纸 / 新手引导）">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -411,7 +432,7 @@
                         <div class="md-toolbar-right">
                             <span id="md-stats-pill" class="md-stats-pill">0 字 · 0 行</span>
                             <button id="md-btn-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机换壁纸">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01"/><path d="M10 14h.01"/><path d="M15 6h.01"/><path d="M18 9h.01"/></svg>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/></svg>
                             </button>
                             <button id="md-btn-settings" class="btn btn-ghost btn-xs" type="button" title="偏好设置（AI / 主题 / 壁纸 / 新手引导）">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -426,6 +447,8 @@
                             <button id="md-btn-open-folder" class="btn btn-ghost btn-xs" type="button" title="打开本地文件夹并列出其中全部 Markdown 文档">打开文件夹</button>
                             <button id="md-btn-save" class="btn btn-primary btn-xs" type="button" title="保存当前文件 (Ctrl+S)">保存</button>
                             <button id="md-btn-save-as" class="btn btn-ghost btn-xs" type="button" title="另存为新 .md 文件">另存为</button>
+                            <button id="md-btn-export-html" class="btn btn-ghost btn-xs" type="button" title="把当前文档导出为离线可打开的独立 HTML 文件（样式已内联）">导出 HTML</button>
+                            <button id="md-btn-export-pdf" class="btn btn-ghost btn-xs" type="button" title="打开系统打印对话框，选择「另存为 PDF」即可导出 PDF">打印 / PDF</button>
                         </div>
                         <div class="md-toolbar-center">
                             <div class="segmented">
@@ -536,6 +559,7 @@
                                 <button type="button" class="md-fmt-btn" data-md-cmd="table" title="插入表格">▦ 表格</button>
                                 <button type="button" class="md-fmt-btn" data-md-cmd="link" title="插入链接">🔗 链接</button>
                                 <button type="button" class="md-fmt-btn" data-md-cmd="hr" title="分割线">―</button>
+                                <button type="button" class="md-fmt-btn" id="md-btn-image-hint" title="直接把截图 Ctrl+V 粘贴到编辑区，或把图片文件拖进来，会自动以 Base64 内嵌到文档">🖼 图片</button>
                                 <span class="md-fmt-sep"></span>
                                 <button type="button" id="md-btn-ai-optimize-all" class="md-fmt-btn md-fmt-btn-ai" title="使用全局 AI 优化整篇文档的标题、段落、重点加粗与视觉排版">✨ AI 优化</button>
                             </div>
@@ -644,6 +668,228 @@
                     <button id="md-fab-orb" class="md-fab-orb" type="button" aria-label="沉浸模式快捷菜单" title="悬停或点击展开沉浸模式快捷菜单">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="14" y2="17"/></svg>
                     </button>
+                </div>
+            </main>
+
+            <!-- ========== 6. SFTP REMOTE FILE MANAGER VIEW ========== -->
+            <main id="view-sftp" class="main-view hidden">
+                <header class="view-header">
+                    <div class="view-title-group">
+                        <h1>远程文件管理</h1>
+                        <span id="sftp-sync-status" class="status-meta">通过 SSH 连接浏览、上传、下载与在线编辑远程文件</span>
+                    </div>
+                    <div class="view-actions">
+                        <button id="btn-sftp-refresh" class="btn btn-ghost btn-xs" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                            <span>刷新</span>
+                        </button>
+                        <button id="btn-sftp-upload" class="btn btn-ghost btn-xs" type="button" title="上传本机文件到当前远程目录">
+                            <span>⬆ 上传文件</span>
+                        </button>
+                        <button id="btn-sftp-mkdir" class="btn btn-primary btn-xs" type="button">
+                            <span>+ 新建目录</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div id="sftp-nonssh-tip" class="error-banner hidden">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <span style="flex:1;min-width:240px;">📄 文件管理通过 SSH 连接远程服务器（本机与 TCP 直连节点暂不支持）。请先在「服务器节点」里添加一台 SSH 服务器。</span>
+                        <button id="btn-sftp-goto-nodes" class="btn btn-primary btn-xs" type="button">去添加 SSH 服务器</button>
+                    </div>
+                </div>
+                <div id="sftp-error" class="error-banner hidden"></div>
+
+                <div class="filter-bar">
+                    <div id="sftp-breadcrumb" class="sftp-breadcrumb mono"></div>
+                </div>
+
+                <div class="table-scroll">
+                    <div id="sftp-empty" class="empty-box hidden">目录为空。</div>
+                    <div id="sftp-table-card" class="table-card">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>名称</th>
+                                <th style="width:110px;">类型</th>
+                                <th style="width:110px;">大小</th>
+                                <th style="width:150px;">修改时间</th>
+                                <th style="width:150px;">快捷操作</th>
+                            </tr>
+                            </thead>
+                            <tbody id="sftp-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+
+            <!-- ========== 7. DEVELOPER TOOLBOX VIEW ========== -->
+            <main id="view-toolbox" class="main-view hidden">
+                <header class="view-header">
+                    <div class="view-title-group">
+                        <h1>开发者小工具箱</h1>
+                        <span class="view-subtitle">端口查杀 · JSON · Base64 · 时间戳 · 进制转换</span>
+                    </div>
+                    <div class="view-header-actions">
+                        <button id="tb-btn-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机换壁纸">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/></svg>
+                        </button>
+                        <button id="tb-btn-peek-wallpaper" class="btn btn-ghost btn-xs peek-wallpaper-btn" type="button" title="隐藏面板欣赏壁纸（再次点击恢复）">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                        <button id="tb-btn-ai-settings" class="btn btn-ghost btn-xs" type="button" title="AI 设置（模型 / API Key / JSON 智能修复）">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275z"/></svg>
+                            <span>AI 设置</span>
+                        </button>
+                    </div>
+                </header>
+
+                <div class="tb-wrap">
+                    <div class="tb-tabs segmented" role="tablist" data-tour="tb-tabs">
+                        <button class="seg-btn tb-tab active" data-tb-tab="port" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+                            端口查杀
+                        </button>
+                        <button class="seg-btn tb-tab" data-tb-tab="json" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/></svg>
+                            JSON
+                        </button>
+                        <button class="seg-btn tb-tab" data-tb-tab="base64" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>
+                            Base64
+                        </button>
+                        <button class="seg-btn tb-tab" data-tb-tab="ts" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                            时间戳
+                        </button>
+                        <button class="seg-btn tb-tab" data-tb-tab="radix" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="M16 3l-2 18"/></svg>
+                            进制转换
+                        </button>
+                    </div>
+
+                    <div class="tb-panels">
+                        <!-- Port inspector -->
+                        <section class="toolbox-card tb-panel active" data-tb-panel="port">
+                            <h3>端口占用查杀 <span class="view-subtitle">部署前排查端口冲突（本机）</span></h3>
+                            <div class="tb-field">
+                                <svg class="tb-field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                <input id="tb-port-input" class="mono" type="number" min="0" max="65535" placeholder="端口号，如 8080；留空查全部"/>
+                                <button id="btn-tb-port-find" class="btn btn-primary btn-xs" type="button">查找占用</button>
+                            </div>
+                            <div id="tb-port-error" class="error-banner hidden"></div>
+                            <div class="table-scroll" style="max-height:340px;">
+                                <table class="data-table" id="tb-port-table">
+                                    <thead>
+                                    <tr><th>协议</th><th>本地地址</th><th>状态</th><th>PID</th><th>进程</th><th>内存</th><th></th></tr>
+                                    </thead>
+                                    <tbody id="tb-port-rows"></tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <!-- JSON formatter -->
+                        <section class="toolbox-card tb-panel" data-tb-panel="json">
+                            <h3>JSON 格式化 / 校验 <span class="view-subtitle">结构树 · 搜索跳转 · ✨ AI 智能修复</span></h3>
+                            <div class="tb-json-toolbar">
+                                <div class="view-actions" style="gap:6px;">
+                                    <button id="btn-tb-json-fmt" class="btn btn-primary btn-xs" type="button">美化</button>
+                                    <button id="btn-tb-json-min" class="btn btn-ghost btn-xs" type="button">压缩成一行</button>
+                                    <button id="btn-tb-json-copy" class="btn btn-ghost btn-xs" type="button" title="复制右侧编辑器的内容；在左侧树中选中了某个层级时，仅复制右侧选中的层级">复制结果</button>
+                                    <button id="btn-tb-json-ai-repair" class="btn btn-ghost btn-xs tb-ai-repair hidden" type="button" title="调用全局 AI 智能修复语法错误">✨ AI 修复</button>
+                                </div>
+                                <div class="tb-field tb-json-search-field">
+                                    <svg class="tb-field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                    <input id="tb-json-search" type="text" placeholder="搜索键名或值，点击结果跳到对应位置" title="搜索键名或字符串值；JSON 可解析时可用，点击结果跳转并高亮"/>
+                                </div>
+                            </div>
+                            <div id="tb-json-stale" class="tb-json-stale hidden">⚠ 内容已修改 — 结构树已过期，点击「美化」刷新</div>
+                            <div class="tb-json-split">
+                                <aside class="tb-json-tree-pane">
+                                    <div id="tb-json-search-results" class="tb-json-results hidden"></div>
+                                    <div id="tb-json-tree" class="tb-json-tree">
+                                        <div class="tb-json-empty">粘贴 JSON 后点「美化」生成结构树</div>
+                                    </div>
+                                </aside>
+                                <textarea id="tb-json-input" class="mono" spellcheck="false" placeholder='{"hello": "world"}'></textarea>
+                            </div>
+                            <div id="tb-json-error" class="error-banner hidden"></div>
+                        </section>
+
+                        <!-- Base64 codec -->
+                        <section class="toolbox-card tb-panel" data-tb-panel="base64">
+                            <h3>Base64 编解码 <span class="view-subtitle">完整支持中文与 Emoji（UTF-8）</span></h3>
+                            <textarea id="tb-base64-input" class="mono" rows="8" placeholder="输入任意文本，或粘贴 Base64 字符串后点「解码」"></textarea>
+                            <div class="view-actions" style="gap:6px;">
+                                <button id="btn-tb-base64-enc" class="btn btn-primary btn-xs" type="button">编码 →</button>
+                                <button id="btn-tb-base64-dec" class="btn btn-ghost btn-xs" type="button">← 解码</button>
+                                <button id="btn-tb-base64-copy" class="btn btn-ghost btn-xs" type="button">复制结果</button>
+                            </div>
+                            <div id="tb-base64-error" class="error-banner hidden"></div>
+                        </section>
+
+                        <!-- Timestamp converter -->
+                        <section class="toolbox-card tb-panel" data-tb-panel="ts">
+                            <h3>时间戳转换 <span class="view-subtitle">Unix 秒 / 毫秒 ↔ 日期时间 双向互转 · 支持全球时区</span></h3>
+                            <div id="tb-ts-now" class="tb-ts-now">
+                                <div class="tb-ts-now-main">
+                                    <div class="tb-ts-now-label"><span class="tb-ts-live-dot"></span>当前 Unix 时间戳（秒）</div>
+                                    <div id="tb-ts-now-value" class="tb-ts-now-value mono">—</div>
+                                    <div id="tb-ts-now-date" class="tb-ts-now-date mono"></div>
+                                </div>
+                                <div class="tb-ts-now-actions">
+                                    <button id="btn-tb-ts-pause" class="btn btn-ghost btn-xs" type="button" title="暂停 / 继续实时刷新">⏸ 停止</button>
+                                    <button id="btn-tb-ts-refresh" class="btn btn-ghost btn-xs" type="button" title="立即刷新为当前时间">↻ 刷新</button>
+                                    <button id="btn-tb-ts-copy-now" class="btn btn-ghost btn-xs" type="button" title="复制当前时间戳">复制</button>
+                                </div>
+                            </div>
+                            <div class="tb-field tb-ts-tz-field">
+                                <svg class="tb-field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                                <span class="tb-field-label">时区</span>
+                                <select id="tb-ts-tz" title="换算时区：时间戳 → 日期按此时区显示；日期 → 时间戳按此时区解释输入的时间。下拉里是标准时，夏令时期间会自动切换为夏令时偏移并在结果中标明"></select>
+                            </div>
+                            <div class="tb-divider"></div>
+                            <div class="tb-field">
+                                <svg class="tb-field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                                <span class="tb-field-label">时间戳</span>
+                                <input id="tb-ts-input" class="mono" type="text" placeholder="输入 Unix 时间戳，如 1798362781"/>
+                                <select id="tb-ts-unit" title="时间戳单位（自动识别：≥ 1e12 视为毫秒）">
+                                    <option value="auto" selected>自动识别</option>
+                                    <option value="s">秒</option>
+                                    <option value="ms">毫秒</option>
+                                </select>
+                                <button id="btn-tb-ts-conv" class="btn btn-primary btn-xs" type="button">→ 日期</button>
+                                <button id="btn-tb-ts-clear" class="btn btn-ghost btn-xs" type="button">清空</button>
+                            </div>
+                            <div id="tb-ts-result" class="mono tb-tool-result"></div>
+                            <div class="tb-divider"></div>
+                            <div class="tb-field">
+                                <svg class="tb-field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+                                <span class="tb-field-label">时间</span>
+                                <input id="tb-ts-datetime" class="mono" type="datetime-local" step="1"/>
+                                <button id="btn-tb-ts-to-unix" class="btn btn-primary btn-xs" type="button">→ 时间戳</button>
+                                <button id="btn-tb-ts-dt-clear" class="btn btn-ghost btn-xs" type="button">清空</button>
+                            </div>
+                            <div id="tb-ts-unix-result" class="mono tb-tool-result"></div>
+                        </section>
+
+                        <!-- Radix converter -->
+                        <section class="toolbox-card tb-panel" data-tb-panel="radix">
+                            <h3>进制转换 <span class="view-subtitle">2 / 8 / 10 / 16 互转（支持负数与小数）</span></h3>
+                            <div class="tb-field">
+                                <svg class="tb-field-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="M16 3l-2 18"/></svg>
+                                <input id="tb-radix-input" class="mono" type="text" placeholder="输入数值，如 255"/>
+                                <select id="tb-radix-from" title="输入进制">
+                                    <option value="10" selected>十进制</option>
+                                    <option value="2">二进制</option>
+                                    <option value="8">八进制</option>
+                                    <option value="16">十六进制</option>
+                                </select>
+                                <button id="btn-tb-radix" class="btn btn-primary btn-xs" type="button">转换</button>
+                            </div>
+                            <div id="tb-radix-result" class="mono tb-tool-result"></div>
+                        </section>
+                    </div>
                 </div>
             </main>
 
@@ -896,6 +1142,67 @@
     </div>
 </div>
 
+<!-- 2b. Docker Compose Lifecycle Panel -->
+<div id="compose-modal" class="modal-overlay hidden">
+    <div class="modal modal-lg">
+        <div class="modal-head">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <h2>Docker Compose 编排</h2>
+                <span id="compose-project-name" class="status-meta"></span>
+            </div>
+            <button id="btn-compose-close" class="icon-btn icon-btn-sm" type="button" title="关闭">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="compose-guide">
+                <strong>这是什么？</strong>
+                它会把你项目目录里的 Compose 文件交给目标服务器执行，实时输出显示在右侧「部署工作台」标签页，
+                可随时点「停止」中断。请先确认目标服务器已安装 Docker 及 Compose 插件。
+            </div>
+
+            <div class="field-row">
+                <label class="field">
+                    <span>执行操作</span>
+                    <select id="compose-action"></select>
+                </label>
+                <label class="field">
+                    <span>部署目标服务器</span>
+                    <select id="compose-target"></select>
+                </label>
+            </div>
+
+            <label class="field">
+                <span>项目根目录（Compose 文件所在目录）</span>
+                <input id="compose-path" class="mono" type="text" placeholder="例如 /opt/myapp 或 C:\\projects\\myapp"/>
+            </label>
+
+            <div class="field-row">
+                <label class="field">
+                    <span>Compose 文件（可选，默认自动识别）</span>
+                    <input id="compose-file" class="mono" type="text" placeholder="docker-compose.yml"/>
+                </label>
+                <label class="field">
+                    <span>仅作用于这些服务（可选，逗号分隔）</span>
+                    <input id="compose-services" class="mono" type="text" placeholder="api, db"/>
+                </label>
+            </div>
+
+            <label class="checkbox-row" id="compose-build-row">
+                <input id="compose-build" type="checkbox"/>
+                <span>up 时附带 --build（先重新构建镜像再启动）</span>
+            </label>
+
+            <div id="compose-action-hint" class="compose-action-hint"></div>
+            <div id="compose-cmd-preview" class="compose-cmd-preview mono"></div>
+        </div>
+
+        <div class="modal-foot">
+            <button id="btn-compose-cancel" class="btn btn-ghost" type="button">关闭</button>
+            <button id="btn-compose-run" class="btn btn-primary" type="button">▶ 运行</button>
+        </div>
+    </div>
+</div>
+
 <!-- 3. Container Detail & Full-Parameter In-Place Recreate Modal -->
 <div id="detail-modal" class="modal-overlay hidden">
     <div class="modal modal-xl">
@@ -1107,6 +1414,24 @@
         <div class="modal-foot">
             <button id="btn-cancel-transfer" class="btn btn-ghost" type="button">取消</button>
             <button id="btn-confirm-transfer" class="btn btn-primary" type="button">开始流式直传</button>
+        </div>
+    </div>
+</div>
+
+<!-- 7b. SFTP Online File Editor Modal -->
+<div id="sftp-edit-modal" class="modal-overlay hidden">
+    <div class="modal" style="width:min(900px,92vw);">
+        <div class="modal-head">
+            <h2 id="sftp-edit-title" class="mono" style="font-size:14px;">/remote/file</h2>
+            <button id="btn-sftp-edit-close" class="icon-btn icon-btn-sm" type="button">✕</button>
+        </div>
+        <div class="modal-body">
+            <textarea id="sftp-edit-content" class="mono" rows="20" style="width:100%;resize:vertical;" spellcheck="false"></textarea>
+            <p class="status-meta" style="margin:8px 0 0;">Ctrl+S 保存；仅建议编辑 2MB 以内的文本文件（配置 / 日志片段）。</p>
+        </div>
+        <div class="modal-foot">
+            <button id="btn-sftp-edit-cancel" class="btn btn-ghost" type="button">取消</button>
+            <button id="btn-sftp-edit-save" class="btn btn-primary" type="button">保存到服务器</button>
         </div>
     </div>
 </div>
@@ -1630,7 +1955,12 @@
             </div>
             <div id="wp-preview-error" class="error-banner hidden" style="margin:10px 0 0;"></div>
             <div class="wp-preview-bar">
-                <div class="wp-preview-meta">
+                <div class="wp-preview-meta" style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
+                    <span id="wp-scope-hint" class="status-meta" style="font-weight:600;">正在更换「启动台壁纸」</span>
+                    <label class="checkbox-row hidden" id="wp-sync-launcher-row" style="margin:0;font-weight:500;" title="勾选后这张壁纸同时成为启动台壁纸，所有跟随启动台的模块都会更新">
+                        <input id="wp-sync-launcher" type="checkbox"/>
+                        <span>📌 同步为启动台壁纸</span>
+                    </label>
                     <label class="checkbox-row" style="margin:0;font-weight:500;">
                         <input id="wp-live-preview" type="checkbox" checked/>
                         <span>实时上屏试看（关闭弹窗自动恢复原图）</span>
@@ -1648,6 +1978,7 @@
             <button id="btn-wp-prev" class="btn btn-ghost" type="button" disabled>← 上一张</button>
             <button id="btn-wp-next" class="btn btn-ghost" type="button">🎲 换下一张</button>
             <button id="btn-wp-revert" class="btn btn-ghost hidden" type="button" title="已替换后后悔了？点此立即恢复上一次保存的旧壁纸">↩ 恢复旧壁纸</button>
+            <button id="btn-wp-follow-launcher" class="btn btn-ghost hidden" type="button" title="放弃本模块的独立壁纸，恢复跟随启动台壁纸">↺ 跟随启动台</button>
             <button id="btn-wp-clear" class="btn btn-ghost" type="button" title="清除当前壁纸，恢复纯净浅色/深色背景">🗑 清除壁纸</button>
             <span class="modal-foot-spacer"></span>
             <button id="btn-wp-save" class="btn btn-ghost" type="button" disabled title="收藏这张壁纸到本地壁纸图库文件夹，方便以后轮播">💾 保存到本地图库</button>

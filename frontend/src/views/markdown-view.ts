@@ -23,6 +23,14 @@ import {
     saveDocTransState,
     type PinnedVirtualTrans,
 } from "../lib/md-trans-db";
+import {
+    buildEmbeddedImageMarkdown,
+    buildStandaloneHtml,
+    cleanExportedBodyHtml,
+    deriveExportFilename,
+    generateImageAltText,
+    isImageMime,
+} from "../lib/md-export";
 
 const DRAFT_KEY = "omnibench:md-draft-v1";
 const SESSION_KEY = "omnibench:md-session-v1";
@@ -1899,6 +1907,134 @@ function replaceTextareaRangeUndoable(
     ta.scrollTop = prevScroll;
 }
 
+// ============================================================================
+// Clipboard Image Paste & Standalone HTML / Print-PDF Export
+// ============================================================================
+
+/** Base64-embedded images keep documents self-contained; cap to keep the editor snappy. */
+const MD_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+
+function blobToDataUrl(file: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(reader.error || new Error("读取图片数据失败"));
+        reader.readAsDataURL(file);
+    });
+}
+
+/** Finds the first image among clipboard/drag-transfer items and files. */
+function pickImageFile(dt: DataTransfer | null): File | null {
+    if (!dt) return null;
+    for (const item of Array.from(dt.items || [])) {
+        if (item.kind === "file" && isImageMime(item.type)) {
+            const f = item.getAsFile();
+            if (f) return f;
+        }
+    }
+    for (const f of Array.from(dt.files || [])) {
+        if (isImageMime(f.type)) return f;
+    }
+    return null;
+}
+
+async function buildEmbeddedImageSnippet(file: File): Promise<string> {
+    if (file.size > MD_IMAGE_MAX_BYTES) {
+        throw new Error(
+            `图片 ${(file.size / 1024 / 1024).toFixed(1)}MB 超过 8MB 内嵌上限，请先压缩后再粘贴`,
+        );
+    }
+    const dataUrl = await blobToDataUrl(file);
+    return buildEmbeddedImageMarkdown(generateImageAltText(), dataUrl);
+}
+
+/** Inserts a clipboard/dropped image at the cursor as a self-contained Markdown image. */
+async function insertImageFile(file: File) {
+    try {
+        const snippet = await buildEmbeddedImageSnippet(file);
+        const ta = byId<HTMLTextAreaElement>("md-textarea");
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? start;
+        replaceTextareaRangeUndoable(ta, start, end, snippet);
+        onEditorChanged();
+        showToast("🖼 图片已内嵌进文档（Base64，随文件保存，无需外部图片）", "success");
+    } catch (err) {
+        showToast(describeError(err), "error");
+    }
+}
+
+/** Strips interactive markup from the live preview and returns export-ready body HTML. */
+function collectExportBodyHtml(): string {
+    return cleanExportedBodyHtml(byId("md-preview-paper").innerHTML || "");
+}
+
+function currentDocTitle(): string {
+    const name = currentFilePath ? currentFilePath.split(/[\\/]/).pop() || "" : "";
+    return name.replace(/\.(md|markdown|txt)$/i, "") || "未命名文档";
+}
+
+function buildExportDocument(): string {
+    return buildStandaloneHtml({
+        title: currentDocTitle(),
+        bodyHtml: collectExportBodyHtml(),
+        sourceName: currentFilePath || undefined,
+        generatedAt: new Date(),
+    });
+}
+
+async function exportMarkdownHtml() {
+    if (!collectExportBodyHtml().trim()) {
+        showToast("当前文档内容为空，先写点什么再导出吧", "neutral");
+        return;
+    }
+    try {
+        const saved = await SettingsService.SaveTextFile(
+            "导出为独立 HTML 文件",
+            deriveExportFilename(currentFilePath, "html"),
+            buildExportDocument(),
+        );
+        if (saved) {
+            showToast(`已导出 HTML：${saved}`, "success");
+            await SettingsService.RevealInExplorer(saved).catch(() => {});
+        }
+    } catch (err) {
+        showToast(`导出 HTML 失败：${describeError(err)}`, "error");
+    }
+}
+
+/**
+ * Prints the standalone document through a hidden iframe (Chromium/WebView2
+ * native print dialog, which offers "另存为 PDF"). The app UI itself is never printed.
+ */
+function printOrSaveMarkdownPdf() {
+    if (!collectExportBodyHtml().trim()) {
+        showToast("当前文档内容为空，先写点什么再导出吧", "neutral");
+        return;
+    }
+    document.getElementById("md-print-frame")?.remove();
+    const frame = document.createElement("iframe");
+    frame.id = "md-print-frame";
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.position = "fixed";
+    frame.style.right = "0";
+    frame.style.bottom = "0";
+    frame.style.width = "0";
+    frame.style.height = "0";
+    frame.style.border = "0";
+    frame.srcdoc = buildExportDocument();
+    frame.onload = () => {
+        try {
+            frame.contentWindow?.focus();
+            frame.contentWindow?.print();
+        } catch (err) {
+            showToast(`打开打印对话框失败：${describeError(err)}`, "error");
+        } finally {
+            window.setTimeout(() => frame.remove(), 60_000);
+        }
+    };
+    document.body.appendChild(frame);
+}
+
 let aiOptimizeSeq = 0;
 
 function cancelAIOptimizeMarkdown() {
@@ -2337,6 +2473,18 @@ export function initMarkdownView() {
         e.preventDefault();
         showContextMenu(e.clientX, e.clientY);
     });
+
+    // Paste screenshots / copied image files directly as embedded Markdown images
+    ta.addEventListener("paste", (e) => {
+        const img = pickImageFile(e.clipboardData);
+        if (!img) return; // plain-text paste keeps default behavior
+        e.preventDefault();
+        void insertImageFile(img);
+    });
+    byId("md-btn-image-hint").addEventListener("click", () => {
+        showToast("🖼 把截图 Ctrl+V 粘贴到编辑区，或把图片文件拖进窗口，即可自动内嵌为文档图片（≤8MB）", "neutral", { durationMs: 5000 });
+        ta.focus();
+    });
     document.addEventListener("click", (e) => {
         if (!(e.target as HTMLElement).closest("#md-ctx-menu")) {
             hideContextMenu();
@@ -2558,6 +2706,11 @@ export function initMarkdownView() {
         e.preventDefault();
         const file = e.dataTransfer?.files?.[0];
         if (!file) return;
+        // Dropping an image embeds it at the cursor; dropping a document opens it.
+        if (isImageMime(file.type)) {
+            await insertImageFile(file);
+            return;
+        }
         const text = await file.text();
         ta.value = text;
         currentFilePath = "";
@@ -2741,6 +2894,8 @@ export function initMarkdownView() {
 
     byId("md-btn-save").addEventListener("click", () => void saveMarkdown(false));
     byId("md-btn-save-as").addEventListener("click", () => void saveMarkdown(true));
+    byId("md-btn-export-html").addEventListener("click", () => void exportMarkdownHtml());
+    byId("md-btn-export-pdf").addEventListener("click", () => printOrSaveMarkdownPdf());
 
     byId("md-mode-split").addEventListener("click", () => {
         if (immersiveActive) setImmersiveMode(false);

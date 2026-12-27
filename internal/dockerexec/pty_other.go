@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"sync"
 
+	"omnibench/internal/dockercli"
 	"omnibench/internal/target"
 )
 
@@ -27,7 +28,11 @@ func startLocalPTY(t target.Target, containerID, shell string, _ int, _ int, onO
 		args = []string{"exec", "-i", containerID, "/bin/bash", "-i"}
 	}
 
-	cmd := exec.Command("docker", args...)
+	dockerPath, err := dockercli.Resolve()
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.Command(dockerPath, args...)
 	env := append([]string{}, os.Environ()...)
 	if !t.IsLocal && t.ConnMethod == target.ConnTCP {
 		port := t.Port

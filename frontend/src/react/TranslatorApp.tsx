@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Events } from "@wailsio/runtime";
 import {
     ArrowLeftRight,
+    BookMarked,
     Check,
     ClipboardPaste,
     Code2,
@@ -14,13 +15,18 @@ import {
     Globe,
     History,
     Loader2,
+    Plus,
     Settings,
     Sparkles,
     Square,
+    Trash2,
     Wand2,
 } from "lucide-react";
 import { SettingsService, TranslateService } from "../../bindings/omnibench/services";
-import { Data as SettingsData } from "../../bindings/omnibench/internal/settings/models";
+import {
+    Data as SettingsData,
+    TranslateGlossaryEntry,
+} from "../../bindings/omnibench/internal/settings/models";
 import { SettingsUpdated } from "../../bindings/events";
 import { copyText, describeError, escapeHtml } from "../utils";
 import { openConfirm, showToast } from "../ui/toast-confirm";
@@ -115,6 +121,12 @@ export function TranslatorApp({
     const [showRaw, setShowRaw] = React.useState(false);
     const [copiedKind, setCopiedKind] = React.useState<"plain" | "md" | null>(null);
     const [swapSpin, setSwapSpin] = React.useState(0);
+    // Terminology table (术语表): pinned term -> fixed translation for AI modes.
+    const [glossaryOpen, setGlossaryOpen] = React.useState(false);
+    const [glossary, setGlossary] = React.useState<TranslateGlossaryEntry[]>([]);
+    const [glossaryLoading, setGlossaryLoading] = React.useState(false);
+    const [glossarySaving, setGlossarySaving] = React.useState(false);
+    const [glossaryDraft, setGlossaryDraft] = React.useState({ term: "", translation: "" });
     const [history, setHistory] = React.useState<TranslateHistoryItem[]>(() => {
         try {
             const raw = localStorage.getItem(HISTORY_KEY);
@@ -405,6 +417,54 @@ export function TranslatorApp({
     const isPolish = mode === "ai_polish";
     const isAI = mode !== "google";
 
+    // ==================== Terminology Table (术语表) ====================
+    const loadGlossary = React.useCallback(async (announce = false) => {
+        setGlossaryLoading(true);
+        try {
+            const entries = await TranslateService.GetTranslateGlossary();
+            setGlossary(entries || []);
+            if (announce) showToast(`已加载术语表（${entries?.length || 0} 条）`, "success");
+        } catch (err) {
+            showToast(`加载术语表失败：${describeError(err)}`, "error");
+        } finally {
+            setGlossaryLoading(false);
+        }
+    }, []);
+
+    React.useEffect(() => {
+        void loadGlossary();
+    }, [loadGlossary]);
+
+    const addGlossaryRow = () => {
+        const term = glossaryDraft.term.trim();
+        const tr = glossaryDraft.translation.trim();
+        if (!term || !tr) {
+            showToast("请同时填写原文术语和固定译法", "error");
+            return;
+        }
+        if (glossary.some((e) => e.term.toLowerCase() === term.toLowerCase())) {
+            showToast(`术语「${term}」已存在，请直接修改该行后保存`, "error");
+            return;
+        }
+        setGlossary((g) => [...g, new TranslateGlossaryEntry({ term, translation: tr })]);
+        setGlossaryDraft({ term: "", translation: "" });
+    };
+
+    const saveGlossary = async () => {
+        setGlossarySaving(true);
+        try {
+            const saved = await TranslateService.SaveTranslateGlossary(
+                glossary.map((e) => new TranslateGlossaryEntry({ term: e.term, translation: e.translation })),
+            );
+            setGlossary(saved || []);
+            showToast(`术语表已保存（${saved?.length || 0} 条），AI 翻译将自动套用固定译法`, "success");
+        } catch (err) {
+            showToast(`保存术语表失败：${describeError(err)}`, "error");
+        } finally {
+            setGlossarySaving(false);
+        }
+    };
+
     return (
         <div className="w-screen h-screen flex flex-col p-4 gap-3 overflow-hidden select-none">
             {/* Top Bar */}
@@ -494,6 +554,16 @@ export function TranslatorApp({
                     <Button data-tour="tr-ai-settings" variant="ghost" size="xs" onClick={handleOpenAISettings} title="配置全局 AI 模型、协议与 Key">
                         <Settings className="w-3.5 h-3.5" />
                         <span>AI 设置</span>
+                    </Button>
+                    <Button
+                        data-tour="tr-glossary-btn"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => setGlossaryOpen(true)}
+                        title="术语表：让 AI 翻译强制使用你指定的固定译法"
+                    >
+                        <BookMarked className="w-3.5 h-3.5" />
+                        <span>术语表{glossary.length > 0 ? ` · ${glossary.length}` : ""}</span>
                     </Button>
                     <Button variant="ghost" size="xs" onClick={onOpenWallpaper} title="随机换壁纸">
                         <Dice5 className="w-3.5 h-3.5" />
@@ -762,6 +832,128 @@ export function TranslatorApp({
                         >
                             清空
                         </Button>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+            {/* Terminology Table (术语表) Slide-over */}
+            <AnimatePresence>
+                {glossaryOpen && (
+                    <motion.div
+                        initial={{ opacity: 0, x: 48 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: 48 }}
+                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                        className="fixed right-4 top-4 bottom-4 w-[400px] z-50 et-solid-card rounded-2xl border border-[var(--border)] shadow-lg flex flex-col overflow-hidden"
+                        data-tour="tr-glossary"
+                        role="dialog"
+                        aria-label="翻译术语表"
+                    >
+                        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--border)] shrink-0">
+                            <div className="flex items-center gap-1.5">
+                                <BookMarked className="w-4 h-4 text-amber-400" />
+                                <span className="text-[13px] font-extrabold text-[var(--text)]">
+                                    术语表 ({glossary.length})
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                                <Button variant="ghost" size="xs" disabled={glossaryLoading} onClick={() => void loadGlossary(true)} title="重新加载已保存的术语表">
+                                    <Loader2 className={cn("w-3.5 h-3.5", glossaryLoading && "animate-spin")} />
+                                </Button>
+                                <button
+                                    type="button"
+                                    onClick={() => setGlossaryOpen(false)}
+                                    className="p-1 rounded text-[var(--text-faint)] hover:text-[var(--text)] cursor-pointer"
+                                    title="关闭术语表"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="px-3.5 py-2.5 border-b border-[var(--border)] flex flex-col gap-1.5 shrink-0">
+                            <div className="flex items-center gap-1.5">
+                                <input
+                                    type="text"
+                                    value={glossaryDraft.term}
+                                    onChange={(e) => setGlossaryDraft((d) => ({ ...d, term: e.target.value }))}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            addGlossaryRow();
+                                        }
+                                    }}
+                                    placeholder="原文术语，如 k8s"
+                                    className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                                />
+                                <input
+                                    type="text"
+                                    value={glossaryDraft.translation}
+                                    onChange={(e) => setGlossaryDraft((d) => ({ ...d, translation: e.target.value }))}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            addGlossaryRow();
+                                        }
+                                    }}
+                                    placeholder="固定译法，如 Kubernetes"
+                                    className="flex-1 min-w-0 px-2.5 py-1.5 text-[12px] rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                                />
+                                <Button variant="primary" size="xs" onClick={addGlossaryRow} title="添加一行术语">
+                                    <Plus className="w-3.5 h-3.5" />
+                                </Button>
+                            </div>
+                            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                                AI 直译 / AI 排版 / 文档转译时，凡原文里出现的术语都会被强制翻译成指定译法（按需注入提示词，不会撑爆上下文）。
+                                <span className="text-[var(--text-faint)]">Google 引擎不走 AI 提示词，术语表对其不生效。</span>
+                                改完记得点下方「保存术语表」。
+                            </p>
+                        </div>
+
+                        <div className="flex-1 min-h-0 overflow-y-auto">
+                            {glossary.length === 0 ? (
+                                <div className="h-full flex items-center justify-center px-6 text-center text-[12px] text-[var(--text-faint)] leading-relaxed">
+                                    还没有术语。在上方输入「原文 → 固定译法」后点 ＋ 添加，
+                                    <br />
+                                    例如：k8s → Kubernetes、灰度发布 → Canary Release
+                                </div>
+                            ) : (
+                                glossary.map((e, idx) => (
+                                    <div
+                                        key={`${e.term}-${idx}`}
+                                        className="flex items-center gap-2 px-3.5 py-2 border-b border-[var(--border)] group hover:bg-[var(--bg-surface-2)]"
+                                    >
+                                        <span
+                                            className="flex-1 min-w-0 font-mono text-[12px] font-bold text-[var(--text)] truncate"
+                                            title={e.term}
+                                        >
+                                            {e.term}
+                                        </span>
+                                        <span className="text-[var(--text-faint)] shrink-0">→</span>
+                                        <span
+                                            className="flex-1 min-w-0 text-[12px] text-[var(--text-secondary)] truncate"
+                                            title={e.translation}
+                                        >
+                                            {e.translation}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setGlossary((g) => g.filter((_, i) => i !== idx))}
+                                            title="删除此条（保存后生效）"
+                                            className="p-1 rounded text-[var(--text-faint)] opacity-0 group-hover:opacity-100 hover:text-red-400 cursor-pointer shrink-0 transition-opacity"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+
+                        <div className="px-3.5 py-2.5 border-t border-[var(--border)] flex items-center justify-between shrink-0">
+                            <span className="text-[11px] text-[var(--text-faint)]">删除的行在保存后才会真正移除</span>
+                            <Button variant="primary" size="xs" disabled={glossarySaving} onClick={() => void saveGlossary()}>
+                                {glossarySaving ? "保存中…" : "保存术语表"}
+                            </Button>
+                        </div>
                     </motion.div>
                 )}
             </AnimatePresence>

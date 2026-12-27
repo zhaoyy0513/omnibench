@@ -14,6 +14,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as settings$0 from "../internal/settings/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as translate$0 from "../internal/translate/models.js";
 
 /**
@@ -45,12 +48,21 @@ export function CancelTranslate(): $CancellablePromise<void> {
 }
 
 /**
+ * GetTranslateGlossary returns the persisted translator terminology table.
+ */
+export function GetTranslateGlossary(): $CancellablePromise<settings$0.TranslateGlossaryEntry[]> {
+    return $Call.ByID(796239570).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * ListAIModels fetches the list of available model IDs from the configured AI
  * endpoint so users can pick a model from a dropdown instead of typing it.
  */
 export function ListAIModels(protocol: string, baseURL: string, apiKey: string): $CancellablePromise<string[]> {
     return $Call.ByID(2467094756, protocol, baseURL, apiKey).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
@@ -60,6 +72,24 @@ export function ListAIModels(protocol: string, baseURL: string, apiKey: string):
  */
 export function OptimizeMarkdown(text: string, scope: string): $CancellablePromise<translate$0.Result> {
     return $Call.ByID(2609003558, text, scope).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
+ * RepairBrokenJSON sends syntax-broken JSON to the global AI and returns
+ * strictly-validated repaired JSON.
+ */
+export function RepairBrokenJSON(broken: string): $CancellablePromise<string> {
+    return $Call.ByID(476925278, broken);
+}
+
+/**
+ * SaveTranslateGlossary replaces the terminology table (normalized by the
+ * settings store) and returns the saved entries.
+ */
+export function SaveTranslateGlossary(entries: settings$0.TranslateGlossaryEntry[]): $CancellablePromise<settings$0.TranslateGlossaryEntry[]> {
+    return $Call.ByID(771618161, entries).then(($result: any) => {
         return $$createType1($result);
     });
 }
@@ -74,7 +104,7 @@ export function TestAI(protocol: string, baseURL: string, apiKey: string, model:
 
 export function Translate(text: string, sourceLang: string, targetLang: string, useAI: boolean): $CancellablePromise<translate$0.Result> {
     return $Call.ByID(1002089506, text, sourceLang, targetLang, useAI).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
@@ -84,7 +114,7 @@ export function Translate(text: string, sourceLang: string, targetLang: string, 
  */
 export function TranslateBatch(texts: string[], sourceLang: string, targetLang: string, useAI: boolean): $CancellablePromise<string[]> {
     return $Call.ByID(180438510, texts, sourceLang, targetLang, useAI).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
@@ -96,10 +126,12 @@ export function TranslateBatch(texts: string[], sourceLang: string, targetLang: 
  */
 export function TranslateWithMode(text: string, sourceLang: string, targetLang: string, mode: string): $CancellablePromise<translate$0.Result> {
     return $Call.ByID(2223083989, text, sourceLang, targetLang, mode).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = translate$0.Result.createFrom;
+const $$createType0 = settings$0.TranslateGlossaryEntry.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = $Create.Array($Create.Any);
+const $$createType3 = translate$0.Result.createFrom;

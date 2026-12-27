@@ -190,11 +190,23 @@ body.peek-wallpaper .peek-wallpaper-btn {
     color: #059669;
     border-color: rgba(16, 185, 129, 0.28);
 }
+.tile-violet {
+    background: rgba(139, 92, 246, 0.16);
+    color: #7c3aed;
+    border-color: rgba(139, 92, 246, 0.28);
+}
+.tile-pink {
+    background: rgba(236, 72, 153, 0.16);
+    color: #db2777;
+    border-color: rgba(236, 72, 153, 0.28);
+}
 
 :root[data-theme="dark"] .tile-blue    { color: #60a5fa; background: rgba(59, 130, 246, 0.2); }
 :root[data-theme="dark"] .tile-cyan    { color: #22d3ee; background: rgba(6, 182, 212, 0.2); }
 :root[data-theme="dark"] .tile-amber   { color: #fbbf24; background: rgba(245, 158, 11, 0.2); }
 :root[data-theme="dark"] .tile-emerald { color: #34d399; background: rgba(16, 185, 129, 0.2); }
+:root[data-theme="dark"] .tile-violet  { color: #a78bfa; background: rgba(139, 92, 246, 0.2); }
+:root[data-theme="dark"] .tile-pink    { color: #f472b6; background: rgba(236, 72, 153, 0.2); }
 
 /* Active nav item lights up its jewel tile with vibrant gradient & white icon */
 .nav-item.active .tile-blue {
@@ -220,6 +232,18 @@ body.peek-wallpaper .peek-wallpaper-btn {
     color: #ffffff;
     border-color: rgba(255, 255, 255, 0.45);
     box-shadow: 0 3px 10px rgba(16, 185, 129, 0.36);
+}
+.nav-item.active .tile-violet {
+    background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.45);
+    box-shadow: 0 3px 10px rgba(124, 58, 237, 0.36);
+}
+.nav-item.active .tile-pink {
+    background: linear-gradient(135deg, #ec4899, #db2777);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.45);
+    box-shadow: 0 3px 10px rgba(219, 39, 119, 0.36);
 }
 .nav-item-label {
     flex: 1;

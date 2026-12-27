@@ -42,6 +42,10 @@ func main() {
 	terminalService := services.NewTerminalService(targetStore)
 	projectService := services.NewProjectService(projectStore)
 	buildService := services.NewBuildService(projectStore, targetStore, settingsStore)
+	composeService := services.NewComposeService(targetStore)
+	sftpService := services.NewSftpService(targetStore)
+	portService := services.NewPortService()
+	devToolsService := services.NewDevToolsService()
 	settingsService := services.NewSettingsService(settingsStore)
 	settingsService.SetRelocateHandler(func(newDir string) {
 		settingsStore.Relocate(newDir)
@@ -63,6 +67,10 @@ func main() {
 			application.NewService(terminalService),
 			application.NewService(projectService),
 			application.NewService(buildService),
+			application.NewService(composeService),
+			application.NewService(sftpService),
+			application.NewService(portService),
+			application.NewService(devToolsService),
 			application.NewService(settingsService),
 			application.NewService(translateService),
 			application.NewService(gitService),
@@ -78,7 +86,7 @@ func main() {
 		Title:            "OmniBench",
 		Width:            960,
 		Height:           640,
-		BackgroundColour: application.NewRGB(13, 15, 20),
+		BackgroundColour: application.NewRGB(services.WindowBackgroundRGB(settingsStore)),
 		URL:              "/?tool=launcher",
 	})
 	windowService.RegisterMain(mainWin)

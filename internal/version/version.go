@@ -12,9 +12,9 @@ import (
 const (
 	AppName     = "OmniBench"
 	Tagline     = "All-in-One Productivity Workspace"
-	Release     = "1.3.0"
+	Release     = "1.4.0"
 	Dev         = 0
-	BuildDate   = "2026-12-26"
+	BuildDate   = "2026-12-27"
 	RepoURL     = "https://github.com/zhaoyy0513/omnibench"
 	ReleasesURL = "https://github.com/zhaoyy0513/omnibench/releases"
 	License     = "MIT License"

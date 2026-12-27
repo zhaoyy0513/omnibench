@@ -57,7 +57,25 @@ let currentBgLuminance = 110;
 let currentBgPosX = 50;
 let currentBgPosY = 32;
 let hasPreviousBg = false;
+// Per-module wallpaper scope: the launcher wallpaper is the base; every other
+// module may override it with its own independent wallpaper.
+let currentModuleOverride: string | null = null; // null = following launcher wallpaper
+let modulePrevOverride: string | null = null; // override before the last module apply (session-scoped revert)
 let activeSettingsPane: "general" | "terminal" | "appearance" | "paths" | "ai" | "onboarding" | "about" = "general";
+
+const MODULE_WALLPAPER_NAMES: Record<string, string> = {
+    launcher: "启动台",
+    deploy: "Deploy",
+    markdown: "Markdown",
+    translator: "翻译器",
+    git: "Git 总控台",
+    toolbox: "小工具箱",
+};
+
+function currentModuleId(): string {
+    const raw = (document.body.dataset.tool || "").trim();
+    return raw && MODULE_WALLPAPER_NAMES[raw] ? raw : "launcher";
+}
 
 function joinWinPath(base: string, ...parts: string[]): string {
     const clean = base.replace(/[\\/]+$/, "");
@@ -93,7 +111,67 @@ function syncRevertButtons() {
     byId("btn-wp-revert").classList.toggle("hidden", !hasPreviousBg);
 }
 
+// Scope banner + sync checkbox inside the random-wallpaper preview modal.
+function syncWallpaperScopeUI() {
+    const mod = currentModuleId();
+    const isLauncher = mod === "launcher";
+    const syncRow = document.getElementById("wp-sync-launcher-row");
+    syncRow?.classList.toggle("hidden", isLauncher);
+    const followBtn = document.getElementById("btn-wp-follow-launcher");
+    followBtn?.classList.toggle("hidden", isLauncher || currentModuleOverride === null);
+    const hint = document.getElementById("wp-scope-hint");
+    if (hint) {
+        hint.textContent = isLauncher
+            ? "正在更换「启动台壁纸」：所有跟随启动台的模块会同步更新"
+            : `正在为「${MODULE_WALLPAPER_NAMES[mod]}」设置独立壁纸${currentModuleOverride ? "" : "（当前跟随启动台）"}，不影响其他模块`;
+    }
+}
+
+// Apply a confirmed wallpaper to the current window's scope. In non-launcher
+// modules this writes a per-module override; the checkbox can additionally
+// push the image to the launcher wallpaper.
+async function applyWallpaperForCurrentScope(dataUrl: string, opacity: number): Promise<boolean> {
+    const mod = currentModuleId();
+    if (mod === "launcher") {
+        await SettingsService.SetBackground(dataUrl, opacity);
+        currentModuleOverride = null;
+        return true;
+    }
+    const syncEl = document.getElementById("wp-sync-launcher") as HTMLInputElement | null;
+    const sync = syncEl?.checked ?? false;
+    modulePrevOverride = currentModuleOverride;
+    await SettingsService.SetModuleWallpaper(mod, dataUrl);
+    currentModuleOverride = dataUrl;
+    if (sync) await SettingsService.SetBackground(dataUrl, opacity);
+    return sync;
+}
+
+// Session-scoped revert for module overrides (the launcher keeps using the
+// persisted PreviousBackgroundImage swap).
+async function revertModuleWallpaper() {
+    const mod = currentModuleId();
+    if (mod === "launcher") return;
+    try {
+        await SettingsService.SetModuleWallpaper(mod, modulePrevOverride || "");
+        currentModuleOverride = modulePrevOverride;
+        modulePrevOverride = null;
+        hasPreviousBg = false;
+        syncRevertButtons();
+        await loadSettings();
+        refreshWallpaperDOM();
+        setWallpaperPreviewMini(false);
+        byId("wallpaper-preview-modal").classList.add("hidden");
+        showToast("已恢复之前的壁纸", "success");
+    } catch (err) {
+        showToast(describeError(err), "error");
+    }
+}
+
 async function revertToPreviousWallpaper() {
+    if (currentModuleId() !== "launcher") {
+        await revertModuleWallpaper();
+        return;
+    }
     try {
         const restored = await SettingsService.RevertBackground();
         currentBgUrl = restored;
@@ -520,10 +598,15 @@ export async function loadSettings() {
         byId<HTMLInputElement>("setting-app-data-dir").value = currentAppDataDir;
         hydrateUIFromSettings(saved);
 
-        if (saved.backgroundImage) {
-            currentBgUrl = saved.backgroundImage;
-            byId("bg-preview").style.backgroundImage = `url(${saved.backgroundImage})`;
-            const info = await inspectExistingWallpaper(saved.backgroundImage);
+        // Effective wallpaper for this window: per-module override first,
+        // then fall back to the launcher wallpaper.
+        const mod = currentModuleId();
+        currentModuleOverride = saved.moduleWallpapers?.[mod] || null;
+        const effective = currentModuleOverride || saved.backgroundImage || "";
+        if (effective) {
+            currentBgUrl = effective;
+            byId("bg-preview").style.backgroundImage = `url(${effective})`;
+            const info = await inspectExistingWallpaper(effective);
             currentBgIsPortrait = info.isPortrait;
             currentBgLuminance = info.luminance;
             refreshWallpaperDOM();
@@ -888,6 +971,7 @@ export function openRandomWallpaperModal() {
         byId<HTMLSelectElement>("setting-wp-source").value || "cn_acg";
     byId("wp-preview-error").classList.add("hidden");
     byId("wp-preview-loader").classList.add("hidden");
+    syncWallpaperScopeUI();
     byId("wallpaper-preview-modal").classList.remove("hidden");
 
     // Show the currently active wallpaper first so the user can inspect or save
@@ -1269,6 +1353,10 @@ export function initSettingsModal() {
     document.getElementById("md-btn-wallpaper")?.addEventListener("click", openRandomWallpaperModal);
     document.getElementById("md-btn-settings")?.addEventListener("click", () => openSettingsAt("general"));
     document.getElementById("btn-topbar-settings")?.addEventListener("click", () => openSettingsAt("general"));
+    // Developer Toolbox module (per-module wallpaper rule from AGENTS.md)
+    document.getElementById("tb-btn-wallpaper")?.addEventListener("click", openRandomWallpaperModal);
+    document.getElementById("tb-btn-peek-wallpaper")?.addEventListener("click", togglePeekWallpaper);
+    document.getElementById("tb-btn-ai-settings")?.addEventListener("click", () => openAISettingsPane());
 
     byId<HTMLSelectElement>("setting-wp-source").addEventListener("change", async () => {
         syncWallpaperSourceRows();
@@ -1300,20 +1388,29 @@ export function initSettingsModal() {
     // Wallpaper Preview & Regret Modal controls
     byId("btn-wp-revert").addEventListener("click", () => void revertToPreviousWallpaper());
     byId("btn-wp-clear").addEventListener("click", async () => {
+        const mod = currentModuleId();
         const hadPrev = Boolean(currentBgUrl);
+        const prevOverride = currentModuleOverride;
         currentBgUrl = "";
+        currentModuleOverride = null;
         document.body.classList.remove("peek-wallpaper");
         removeSmartWallpaper();
         byId("bg-preview").style.backgroundImage = "";
         const op = Number(byId<HTMLInputElement>("setting-bg-opacity").value) || 90;
-        await SettingsService.SetBackground("", op).catch(() => {});
-        if (hadPrev) {
-            hasPreviousBg = true;
-            syncRevertButtons();
+        if (mod === "launcher") {
+            await SettingsService.SetBackground("", op).catch(() => {});
+        } else {
+            await SettingsService.SetModuleWallpaper(mod, "").catch(() => {});
+            await loadSettings().catch(() => {});
         }
+        hasPreviousBg = true;
+        modulePrevOverride = prevOverride;
+        syncRevertButtons();
         closeWallpaperPreviewModal();
         showToast(
-            "已清除壁纸，恢复纯净背景",
+            mod === "launcher"
+                ? "已清除启动台壁纸，恢复纯净背景"
+                : `「${MODULE_WALLPAPER_NAMES[mod]}」已恢复跟随启动台壁纸`,
             "success",
             hadPrev
                 ? {
@@ -1323,6 +1420,21 @@ export function initSettingsModal() {
                   }
                 : undefined,
         );
+    });
+    byId("btn-wp-follow-launcher").addEventListener("click", async () => {
+        const mod = currentModuleId();
+        if (mod === "launcher") return;
+        try {
+            await SettingsService.SetModuleWallpaper(mod, "");
+            currentModuleOverride = null;
+            modulePrevOverride = null;
+            await loadSettings();
+            refreshWallpaperDOM();
+            closeWallpaperPreviewModal();
+            showToast("已恢复跟随启动台壁纸", "success");
+        } catch (err) {
+            showToast(describeError(err), "error");
+        }
     });
     byId("btn-close-wp-preview").addEventListener("click", closeWallpaperPreviewModal);
     byId("btn-wp-mini").addEventListener("click", () => {
@@ -1373,20 +1485,33 @@ export function initSettingsModal() {
         saveBtn.textContent = "保存中…";
         try {
             const dir = byId<HTMLInputElement>("setting-wp-local-dir").value.trim();
-            const savedPath = await SettingsService.SaveWallpaperToLibrary(
+            const saved = await SettingsService.SaveWallpaperToLibrary(
                 cur.dataUrl,
                 cur.title || "",
                 dir,
             );
-            saveBtn.textContent = "✓ 已保存到图库";
-            const fileName = savedPath.split(/[\\/]/).pop() || savedPath;
-            showToast(`已收藏到本地壁纸图库：${fileName}`, "success", {
-                actionLabel: "📂 打开文件夹",
-                onAction: () => {
-                    void SettingsService.OpenWallpaperDir(dir);
-                },
-                durationMs: 6000,
-            });
+            const openFolder = () => {
+                void SettingsService.OpenWallpaperDir(dir);
+            };
+            if (saved.duplicated) {
+                saveBtn.textContent = "✓ 图库已有此图";
+                showToast(`图库中已存在相同图片，未重复保存：${saved.fileName}`, "neutral", {
+                    actionLabel: "📂 打开文件夹",
+                    onAction: openFolder,
+                    durationMs: 6000,
+                });
+            } else {
+                saveBtn.textContent = "✓ 已保存到图库";
+                showToast(
+                    `已收藏到本地壁纸图库：${saved.fileName}${saved.converted ? "（webp 已转存为 jpg/png 通用格式）" : ""}`,
+                    "success",
+                    {
+                        actionLabel: "📂 打开文件夹",
+                        onAction: openFolder,
+                        durationMs: 6000,
+                    },
+                );
+            }
         } catch (err) {
             saveBtn.textContent = "💾 保存到本地图库";
             saveBtn.disabled = false;
@@ -1436,6 +1561,8 @@ export function initSettingsModal() {
         applyBtn.disabled = true;
         applyBtn.textContent = "应用中…";
         try {
+            const mod = currentModuleId();
+            const isLauncher = mod === "launcher";
             const hadPrev = Boolean(currentBgUrl);
             const analyzed = await processWallpaperDataUrl(cur.dataUrl);
             currentBgUrl = analyzed.dataUrl;
@@ -1447,17 +1574,20 @@ export function initSettingsModal() {
                 `来源：${cur.source} · 已优化至 ${analyzed.width}×${analyzed.height} 高清 WebP`;
 
             const bgOp = Number(byId<HTMLInputElement>("setting-bg-opacity").value) || 92;
-            await SettingsService.SetBackground(analyzed.dataUrl, bgOp);
-            if (hadPrev) {
-                hasPreviousBg = true;
-                syncRevertButtons();
-            }
+            const syncedLauncher = await applyWallpaperForCurrentScope(analyzed.dataUrl, bgOp);
+            hasPreviousBg = true;
+            syncRevertButtons();
             refreshWallpaperDOM();
             setWallpaperPreviewMini(false);
             resetWallpaperDialogPosition();
             byId("wallpaper-preview-modal").classList.add("hidden");
+            const scopeText = isLauncher
+                ? "启动台壁纸"
+                : syncedLauncher
+                    ? `「${MODULE_WALLPAPER_NAMES[mod]}」并同步为启动台壁纸`
+                    : `「${MODULE_WALLPAPER_NAMES[mod]}」独立壁纸`;
             showToast(
-                `已替换壁纸（${cur.source} · ${analyzed.width}×${analyzed.height}）`,
+                `已替换${scopeText}（${cur.source} · ${analyzed.width}×${analyzed.height}）`,
                 "success",
                 hadPrev
                     ? {
@@ -1573,7 +1703,10 @@ export function initSettingsModal() {
         byId<HTMLInputElement>("setting-panel-blur").value = String(panelBlur);
         byId<HTMLInputElement>("setting-bg-blur").value = String(bgBlur);
         refreshWallpaperDOM();
-        if (currentBgUrl) {
+        // Only the launcher may rewrite the global wallpaper image; in module
+        // windows the preset merely tweaks shared opacity/panel options (saved
+        // below by persistOptionsQuietly).
+        if (currentBgUrl && currentModuleId() === "launcher") {
             await SettingsService.SetBackground(currentBgUrl, bgOp).catch(() => {});
         }
         await persistOptionsQuietly();
@@ -1598,6 +1731,8 @@ export function initSettingsModal() {
         const file = fileInp.files?.[0];
         if (!file) return;
         try {
+            const mod = currentModuleId();
+            const isLauncher = mod === "launcher";
             const hadPrev = Boolean(currentBgUrl);
             const analyzed = await processWallpaperFile(file);
             currentBgUrl = analyzed.dataUrl;
@@ -1617,14 +1752,17 @@ export function initSettingsModal() {
             currentBgPosY = 32;
 
             refreshWallpaperDOM();
-            await SettingsService.SetBackground(analyzed.dataUrl, 92);
-            if (hadPrev) {
-                hasPreviousBg = true;
-                syncRevertButtons();
-            }
+            const syncedLauncher = await applyWallpaperForCurrentScope(analyzed.dataUrl, 92);
+            hasPreviousBg = true;
+            syncRevertButtons();
             await persistOptionsQuietly();
+            const scopeText = isLauncher
+                ? ""
+                : syncedLauncher
+                    ? `并同步为启动台壁纸`
+                    : `到「${MODULE_WALLPAPER_NAMES[mod]}」`;
             showToast(
-                "壁纸已应用「清透立绘」模式，可拖动上下焦点微调人物脸部位置",
+                `壁纸已应用${scopeText}「清透立绘」模式，可拖动上下焦点微调人物脸部位置`,
                 "success",
                 hadPrev
                     ? {
@@ -1642,19 +1780,29 @@ export function initSettingsModal() {
     });
 
     byId("btn-clear-bg").addEventListener("click", async () => {
+        const mod = currentModuleId();
         const hadPrev = Boolean(currentBgUrl);
+        const prevOverride = currentModuleOverride;
         currentBgUrl = "";
+        currentModuleOverride = null;
         document.body.classList.remove("peek-wallpaper");
         removeSmartWallpaper();
         byId("bg-preview").style.backgroundImage = "";
         const op = Number(byId<HTMLInputElement>("setting-bg-opacity").value) || 90;
-        await SettingsService.SetBackground("", op).catch(() => {});
-        if (hadPrev) {
-            hasPreviousBg = true;
-            syncRevertButtons();
+        if (mod === "launcher") {
+            await SettingsService.SetBackground("", op).catch(() => {});
+        } else {
+            // Clearing a module wallpaper = follow the launcher wallpaper again.
+            await SettingsService.SetModuleWallpaper(mod, "").catch(() => {});
+            await loadSettings().catch(() => {});
         }
+        hasPreviousBg = true;
+        modulePrevOverride = prevOverride;
+        syncRevertButtons();
         showToast(
-            "已清除自定义壁纸",
+            mod === "launcher"
+                ? "已清除启动台自定义壁纸"
+                : `「${MODULE_WALLPAPER_NAMES[mod]}」已恢复跟随启动台壁纸`,
             "success",
             hadPrev
                 ? {

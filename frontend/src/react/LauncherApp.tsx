@@ -12,6 +12,7 @@ import {
     Power,
     Settings,
     Sparkles,
+    Wrench,
 } from "lucide-react";
 import { Events } from "@wailsio/runtime";
 import { WindowService } from "../../bindings/omnibench/services";
@@ -27,7 +28,7 @@ export interface LauncherAppProps {
 }
 
 interface ToolDef {
-    id: "deploy" | "markdown" | "translator" | "git";
+    id: "deploy" | "markdown" | "translator" | "git" | "toolbox";
     shortcut: string;
     title: string;
     subtitle: string;
@@ -36,6 +37,7 @@ interface ToolDef {
     icon: React.ReactNode;
     accentClass: string;
     glowClass: string;
+    wide?: boolean;
 }
 
 const TOOLS: ToolDef[] = [
@@ -87,6 +89,19 @@ const TOOLS: ToolDef[] = [
         accentClass: "from-orange-500 to-rose-500 text-white shadow-orange-500/25",
         glowClass: "group-hover:border-orange-500/45",
     },
+    {
+        id: "toolbox",
+        shortcut: "5",
+        title: "Toolbox",
+        subtitle: "开发者小工具箱",
+        description:
+            "端口占用查杀、JSON 美化 / 压缩 / ✨AI 智能修复、Base64 编解码、时间戳双向转换与进制转换，独立窗口即开即用。",
+        tags: ["端口查杀", "✨ AI 修 JSON", "编解码 / 进制"],
+        icon: <Wrench className="w-5 h-5" />,
+        accentClass: "from-amber-500 to-orange-500 text-white shadow-amber-500/25",
+        glowClass: "group-hover:border-amber-500/45",
+        wide: true,
+    },
 ];
 
 export function LauncherApp({
@@ -125,6 +140,7 @@ export function LauncherApp({
                 else if (e.key === "2") void WindowService.OpenTool("markdown");
                 else if (e.key === "3") void WindowService.OpenTool("translator");
                 else if (e.key === "4") void WindowService.OpenTool("git");
+                else if (e.key === "5") void WindowService.OpenTool("toolbox");
             }
         };
         window.addEventListener("keydown", onKey);
@@ -239,6 +255,7 @@ export function LauncherApp({
                             className={cn(
                                 "et-glass-card group relative text-left rounded-2xl p-5 flex flex-col justify-between gap-4 border border-[var(--border)] shadow-sm hover:shadow-xl transition-colors duration-200 cursor-pointer overflow-hidden",
                                 tool.glowClass,
+                                tool.wide && "md:col-span-2",
                             )}
                         >
                             <div className="flex items-start justify-between gap-2">
@@ -292,7 +309,7 @@ export function LauncherApp({
 
             {/* Footer */}
             <footer className="launcher-footer flex items-center justify-between px-2 pt-2 text-[11.5px] text-[var(--text-faint)] shrink-0">
-                <span>OmniBench · 按数字键 1 / 2 / 3 快速唤起对应工具</span>
+                <span>OmniBench · 按数字键 1 ~ 5 快速唤起对应工具</span>
                 <span>关闭主窗口可缩小至右下角系统托盘，不打断已打开工具</span>
             </footer>
 

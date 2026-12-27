@@ -108,10 +108,16 @@ var toolSpecs = map[string]toolWindowSpec{
 		height: 820,
 		url:    "/?tool=git",
 	},
+	"toolbox": {
+		title:  "OmniBench · 开发者小工具箱",
+		width:  1080,
+		height: 780,
+		url:    "/?tool=toolbox",
+	},
 }
 
 // OpenTool opens an independent OS window for tool ("deploy" | "markdown" |
-// "translator"), or unminimizes and focuses it if already open.
+// "translator" | "git" | "toolbox"), or unminimizes and focuses it if already open.
 func (w *WindowService) OpenTool(tool string) error {
 	spec, ok := toolSpecs[tool]
 	if !ok {
@@ -134,7 +140,7 @@ func (w *WindowService) OpenTool(tool string) error {
 		Title:            spec.title,
 		Width:            spec.width,
 		Height:           spec.height,
-		BackgroundColour: application.NewRGB(13, 15, 20),
+		BackgroundColour: application.NewRGB(WindowBackgroundRGB(w.settings)),
 		URL:              spec.url,
 	})
 

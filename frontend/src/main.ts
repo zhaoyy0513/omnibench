@@ -185,6 +185,25 @@ async function boot() {
         return;
     }
 
+    // 3b. Standalone Developer Toolbox Window (lazy — only toolbox logic)
+    if (toolMode === "toolbox") {
+        document.body.classList.add("tool-standalone-toolbox");
+        const toolbox = await import("./views/toolbox-view");
+        wireCommonEscape([]);
+        toolbox.initToolboxView();
+        byId("view-containers").classList.add("hidden");
+        byId("global-context-bar").classList.add("hidden");
+        byId("view-toolbox").classList.remove("hidden");
+        state.activeView = "toolbox";
+        byId("app-shell").classList.remove("hidden");
+        await loadSettings();
+        const hadPending = initOnboardingWindowBridge("toolbox", () => {});
+        if (!hadPending) {
+            maybeStartOnboarding("deploy_toolbox", { delayMs: 550 });
+        }
+        return;
+    }
+
     // 4. Standalone Deploy Window (Lazy loads xterm + Docker views — zero mermaid!)
     const [
         ,
@@ -193,6 +212,8 @@ async function boot() {
         containersView,
         imagesView,
         projectsView,
+        sftpView,
+        composeUi,
     ] = await Promise.all([
         import("@xterm/xterm/css/xterm.css"),
         import("./ui/workbench"),
@@ -200,6 +221,8 @@ async function boot() {
         import("./views/containers-view"),
         import("./views/images-view"),
         import("./views/projects-view"),
+        import("./views/sftp-view"),
+        import("./ui/compose"),
     ]);
 
     const resetPollTimer = () => {
@@ -224,6 +247,7 @@ async function boot() {
             { name: "images", navId: "nav-images", paneId: "view-images" },
             { name: "projects", navId: "nav-projects", paneId: "view-projects" },
             { name: "nodes", navId: "nav-nodes", paneId: "view-nodes" },
+            { name: "sftp", navId: "nav-sftp", paneId: "view-sftp" },
         ];
         for (const v of views) {
             const active = v.name === view;
@@ -242,6 +266,9 @@ async function boot() {
             if (view === "projects") {
                 if (nameEl) nameEl.textContent = "构建与发布流水线";
                 if (subEl) subEl.textContent = "本机预打包 · 多节点并发构建 · 无损替换";
+            } else if (view === "sftp") {
+                if (nameEl) nameEl.textContent = "远程文件管理";
+                if (subEl) subEl.textContent = "SSH 节点浏览 · 上传下载 · 在线编辑";
             } else {
                 if (nameEl) nameEl.textContent = "服务器节点管理";
                 if (subEl) subEl.textContent = "SSH / TCP 2375 节点池与批量巡检";
@@ -266,6 +293,9 @@ async function boot() {
         } else if (view === "nodes") {
             sidebar.renderAllTargetSurfaces();
             maybeStartOnboarding("deploy_nodes", { delayMs: 360 });
+        } else if (view === "sftp") {
+            void sftpView.refreshSftp();
+            maybeStartOnboarding("deploy_sftp", { delayMs: 360 });
         }
     };
 
@@ -275,6 +305,9 @@ async function boot() {
         imagesView.renderImagesAndStorage();
         projectsView.renderProjects();
         sidebar.renderAllTargetSurfaces();
+        if (state.activeView === "sftp") {
+            void sftpView.refreshSftp();
+        }
 
         if (state.activeView === "images") {
             await Promise.all([
@@ -301,6 +334,8 @@ async function boot() {
                 ["detail-modal", containersView.closeDetailModal],
                 ["target-modal", sidebar.closeTargetModal],
                 ["project-modal", projectsView.closeProjectModal],
+                ["compose-modal", composeUi.closeComposeModal],
+                ["sftp-edit-modal", sftpView.closeSftpEditor],
             ];
             for (const [id, closer] of deployModals) {
                 if (!byId(id).classList.contains("hidden")) {
@@ -318,6 +353,11 @@ async function boot() {
     containersView.initContainersView();
     imagesView.initImagesView();
     projectsView.initProjectsView();
+    sftpView.initSftpView();
+    composeUi.initComposeView();
+
+    // SFTP guidance: jump straight to node management to add an SSH server.
+    byId("btn-sftp-goto-nodes").addEventListener("click", () => switchView("nodes"));
 
     sidebar.setSidebarCallbacks({
         onTargetChanged: handleTargetChanged,
@@ -378,6 +418,11 @@ async function boot() {
         } else if (tourId === "deploy_target_modal") {
             switchView("nodes");
             sidebar.openAddTargetModal(true);
+        } else if (tourId === "deploy_sftp") {
+            switchView("sftp");
+        } else if (tourId === "deploy_compose") {
+            switchView("projects");
+            composeUi.openComposeModal("", "");
         }
     });
     if (!hadPendingDeployTour) {

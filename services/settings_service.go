@@ -2,7 +2,9 @@ package services
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -120,6 +122,17 @@ func (s *SettingsService) SetBackgroundOpacity(opacity int) error {
 
 func (s *SettingsService) SetBackgroundScope(scope string) error {
 	err := s.store.SetBackgroundScope(scope)
+	if err == nil {
+		emitSettingsUpdated()
+	}
+	return err
+}
+
+// SetModuleWallpaper stores (or clears, with an empty dataURL) an independent
+// wallpaper override for one module window. Modules without an override keep
+// following the launcher wallpaper.
+func (s *SettingsService) SetModuleWallpaper(module string, dataURL string) error {
+	err := s.store.SetModuleWallpaper(module, dataURL)
 	if err == nil {
 		emitSettingsUpdated()
 	}
@@ -683,50 +696,74 @@ func (s *SettingsService) OpenWallpaperDir(dir string) error {
 	return application.Get().Browser.OpenFile(target)
 }
 
-// SaveWallpaperToLibrary decodes a previewed data URL and writes it into the
-// user's local wallpaper library directory so it can later be rotated via the
-// "local_dir" wallpaper source.
-func (s *SettingsService) SaveWallpaperToLibrary(dataURL, title, dir string) (string, error) {
+// WallpaperSaveResult reports what happened when saving a previewed wallpaper
+// into the local library, including content-dedup and format-conversion info.
+type WallpaperSaveResult struct {
+	Path       string `json:"path"`
+	FileName   string `json:"fileName"`
+	Duplicated bool   `json:"duplicated"`
+	Converted  bool   `json:"converted"`
+}
+
+// SaveWallpaperToLibrary decodes a previewed data URL, converts webp sources
+// into gallery-friendly formats and writes it into the user's local wallpaper
+// library so it can later be rotated via the "local_dir" wallpaper source.
+// Identical content is detected via size-prefiltered byte comparison, so
+// re-saving the same picture never creates a second file.
+func (s *SettingsService) SaveWallpaperToLibrary(dataURL, title, dir string) (WallpaperSaveResult, error) {
 	target := strings.TrimSpace(dir)
 	if target == "" {
 		target = s.store.DefaultWallpaperDir()
 	}
 	if err := os.MkdirAll(target, 0o755); err != nil {
-		return "", fmt.Errorf("创建壁纸目录失败: %w", err)
+		return WallpaperSaveResult{}, fmt.Errorf("创建壁纸目录失败: %w", err)
 	}
 
 	comma := strings.Index(dataURL, ",")
 	if comma < 0 || !strings.HasPrefix(dataURL, "data:") {
-		return "", fmt.Errorf("无效的图片数据格式")
+		return WallpaperSaveResult{}, fmt.Errorf("无效的图片数据格式")
 	}
-	header := strings.ToLower(dataURL[:comma])
 	raw, err := base64.StdEncoding.DecodeString(dataURL[comma+1:])
 	if err != nil {
-		return "", fmt.Errorf("解码图片数据失败: %w", err)
+		return WallpaperSaveResult{}, fmt.Errorf("解码图片数据失败: %w", err)
+	}
+	if len(raw) == 0 {
+		return WallpaperSaveResult{}, fmt.Errorf("图片数据为空")
 	}
 
-	ext := ".jpg"
-	switch {
-	case strings.Contains(header, "image/png"):
-		ext = ".png"
-	case strings.Contains(header, "image/webp"):
-		ext = ".webp"
-	case strings.Contains(header, "image/gif"):
-		ext = ".gif"
+	out, ext, converted, err := wallpaper.NormalizeForLibrary(raw)
+	if err != nil {
+		return WallpaperSaveResult{}, fmt.Errorf("处理图片数据失败: %w", err)
+	}
+
+	if dupPath, dup, dupErr := wallpaper.FindDuplicate(target, out); dupErr == nil && dup {
+		return WallpaperSaveResult{
+			Path:       dupPath,
+			FileName:   filepath.Base(dupPath),
+			Duplicated: true,
+			Converted:  converted,
+		}, nil
 	}
 
 	base := sanitizeWallpaperName(title)
 	if base == "" {
 		base = "anime-" + time.Now().Format("20060102-150405")
 	}
-	outPath := filepath.Join(target, base+ext)
-	if _, err := os.Stat(outPath); err == nil {
-		outPath = filepath.Join(target, fmt.Sprintf("%s-%s%s", base, time.Now().Format("150405"), ext))
+	sum := sha256.Sum256(out)
+	name := fmt.Sprintf("%s-%s%s", base, hex.EncodeToString(sum[:])[:10], ext)
+	outPath := filepath.Join(target, name)
+	// Name collisions (same title, different content whose hash prefixes
+	// collide) are resolved with a counter suffix instead of overwriting.
+	for i := 2; i < 1000; i++ {
+		if _, statErr := os.Stat(outPath); statErr != nil {
+			break
+		}
+		outPath = filepath.Join(target, fmt.Sprintf("%s-%s-%d%s", base, hex.EncodeToString(sum[:])[:10], i, ext))
 	}
-	if err := os.WriteFile(outPath, raw, 0o644); err != nil {
-		return "", fmt.Errorf("保存壁纸失败: %w", err)
+	if err := os.WriteFile(outPath, out, 0o644); err != nil {
+		return WallpaperSaveResult{}, fmt.Errorf("保存壁纸失败: %w", err)
 	}
-	return outPath, nil
+	return WallpaperSaveResult{Path: outPath, FileName: filepath.Base(outPath), Converted: converted}, nil
 }
 
 func sanitizeWallpaperName(raw string) string {

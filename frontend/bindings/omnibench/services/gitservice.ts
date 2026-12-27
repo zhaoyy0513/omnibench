@@ -18,6 +18,10 @@ import * as gitops$0 from "../internal/gitops/models.js";
 // @ts-ignore: Unused imports
 import * as translate$0 from "../internal/translate/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * AddGroup creates a custom virtual group name.
  */
@@ -32,6 +36,13 @@ export function AddSource(path: string, kind: string, name: string, group: strin
     return $Call.ByID(2886841880, path, kind, name, group).then(($result: any) => {
         return $$createType0($result);
     });
+}
+
+/**
+ * AddWorktree creates a linked worktree, optionally with a new branch.
+ */
+export function AddWorktree(repoDir: string, wtPath: string, newBranch: string, startPoint: string): $CancellablePromise<string> {
+    return $Call.ByID(4281966152, repoDir, wtPath, newBranch, startPoint);
 }
 
 /**
@@ -83,6 +94,20 @@ export function CheckoutRef(repoDir: string, ref: string): $CancellablePromise<s
 }
 
 /**
+ * CherryPick applies commit(s) onto the current branch (noCommit stages only).
+ */
+export function CherryPick(repoDir: string, hash: string, noCommit: boolean): $CancellablePromise<string> {
+    return $Call.ByID(3877141282, repoDir, hash, noCommit);
+}
+
+/**
+ * CherryPickAbort aborts an in-progress cherry-pick.
+ */
+export function CherryPickAbort(repoDir: string): $CancellablePromise<string> {
+    return $Call.ByID(2693270932, repoDir);
+}
+
+/**
  * CleanStaleLocks removes stale index.lock files in .git and .git/modules/**.
  */
 export function CleanStaleLocks(repoDir: string): $CancellablePromise<number> {
@@ -111,10 +136,24 @@ export function CreateBranch(repoDir: string, newBranch: string, startPoint: str
 }
 
 /**
+ * CreateTag creates a lightweight or annotated tag at startPoint (default HEAD).
+ */
+export function CreateTag(repoDir: string, name: string, startPoint: string, message: string): $CancellablePromise<string> {
+    return $Call.ByID(507035594, repoDir, name, startPoint, message);
+}
+
+/**
  * DeleteBranch deletes a local branch.
  */
 export function DeleteBranch(repoDir: string, branch: string, force: boolean): $CancellablePromise<string> {
     return $Call.ByID(3982467097, repoDir, branch, force);
+}
+
+/**
+ * DeleteTag removes a local tag.
+ */
+export function DeleteTag(repoDir: string, name: string): $CancellablePromise<string> {
+    return $Call.ByID(294332679, repoDir, name);
 }
 
 /**
@@ -161,11 +200,20 @@ export function GenerateSummary(repoPaths: string[], days: number, kind: string)
 }
 
 /**
+ * GetAutoFetchStatus returns the last auto-fetch cycle summary.
+ */
+export function GetAutoFetchStatus(): $CancellablePromise<$models.GitFetchStatus> {
+    return $Call.ByID(2971299021).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * GetCommitDetail returns full commit metadata, changed file list, and unified diff.
  */
 export function GetCommitDetail(repoDir: string, hash: string): $CancellablePromise<gitops$0.CommitDetail> {
     return $Call.ByID(1129996718, repoDir, hash).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -174,6 +222,15 @@ export function GetCommitDetail(repoDir: string, hash: string): $CancellableProm
  */
 export function GetCommitFileDiff(repoDir: string, hash: string, filePath: string): $CancellablePromise<string> {
     return $Call.ByID(1215089342, repoDir, hash, filePath);
+}
+
+/**
+ * GetFileBlame returns per-line authorship for a file.
+ */
+export function GetFileBlame(repoDir: string, filePath: string): $CancellablePromise<gitops$0.BlameLine[]> {
+    return $Call.ByID(3034984707, repoDir, filePath).then(($result: any) => {
+        return $$createType7($result);
+    });
 }
 
 /**
@@ -188,7 +245,7 @@ export function GetWorkingFileDiff(repoDir: string, filePath: string, staged: bo
  */
 export function GetWorkingStatus(repoDir: string): $CancellablePromise<gitops$0.WorkingStatus> {
     return $Call.ByID(2586202179, repoDir).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType8($result);
     });
 }
 
@@ -204,7 +261,7 @@ export function ImportFromDeployProjects(): $CancellablePromise<number> {
  */
 export function ListBranches(repoDir: string): $CancellablePromise<gitops$0.BranchInfo[]> {
     return $Call.ByID(630309162, repoDir).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType10($result);
     });
 }
 
@@ -213,7 +270,16 @@ export function ListBranches(repoDir: string): $CancellablePromise<gitops$0.Bran
  */
 export function ListCommits(repoDir: string, allBranches: boolean, query: string, skip: number, limit: number): $CancellablePromise<gitops$0.CommitListResult> {
     return $Call.ByID(972995652, repoDir, allBranches, query, skip, limit).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType11($result);
+    });
+}
+
+/**
+ * ListFileHistory returns commits touching one file (--follow), newest first.
+ */
+export function ListFileHistory(repoDir: string, filePath: string, limit: number): $CancellablePromise<gitops$0.FileHistoryEntry[]> {
+    return $Call.ByID(4090645732, repoDir, filePath, limit).then(($result: any) => {
+        return $$createType13($result);
     });
 }
 
@@ -222,7 +288,7 @@ export function ListCommits(repoDir: string, allBranches: boolean, query: string
  */
 export function ListStashes(repoDir: string): $CancellablePromise<gitops$0.StashEntry[]> {
     return $Call.ByID(907756631, repoDir).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType15($result);
     });
 }
 
@@ -231,7 +297,25 @@ export function ListStashes(repoDir: string): $CancellablePromise<gitops$0.Stash
  */
 export function ListSubmodules(parentDir: string): $CancellablePromise<gitops$0.SubmoduleInfo[]> {
     return $Call.ByID(274210113, parentDir).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType17($result);
+    });
+}
+
+/**
+ * ListTags returns all tags in repoDir, newest first.
+ */
+export function ListTags(repoDir: string): $CancellablePromise<gitops$0.TagInfo[]> {
+    return $Call.ByID(760999339, repoDir).then(($result: any) => {
+        return $$createType19($result);
+    });
+}
+
+/**
+ * ListWorktrees returns linked worktrees of repoDir.
+ */
+export function ListWorktrees(repoDir: string): $CancellablePromise<gitops$0.WorktreeInfo[]> {
+    return $Call.ByID(1281506728, repoDir).then(($result: any) => {
+        return $$createType21($result);
     });
 }
 
@@ -241,8 +325,15 @@ export function ListSubmodules(parentDir: string): $CancellablePromise<gitops$0.
  */
 export function LoadWorkspace(): $CancellablePromise<gitops$0.WorkspaceSnapshot> {
     return $Call.ByID(2152066071).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType22($result);
     });
+}
+
+/**
+ * LockWorktree protects a worktree from accidental removal.
+ */
+export function LockWorktree(repoDir: string, wtPath: string, reason: string): $CancellablePromise<string> {
+    return $Call.ByID(3119228364, repoDir, wtPath, reason);
 }
 
 /**
@@ -258,7 +349,7 @@ export function OpenInTerminal(repoDir: string): $CancellablePromise<void> {
  */
 export function ParseManifestAI(rawText: string): $CancellablePromise<gitops$0.ManifestMatch[]> {
     return $Call.ByID(4171860462, rawText).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType24($result);
     });
 }
 
@@ -267,7 +358,7 @@ export function ParseManifestAI(rawText: string): $CancellablePromise<gitops$0.M
  */
 export function ParseManifestLocal(rawText: string): $CancellablePromise<gitops$0.ManifestMatch[]> {
     return $Call.ByID(3979823515, rawText).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType24($result);
     });
 }
 
@@ -293,11 +384,18 @@ export function Push(repoDir: string): $CancellablePromise<string> {
 }
 
 /**
+ * PushTag pushes one tag (name) or all tags (name == "--all") to origin.
+ */
+export function PushTag(repoDir: string, name: string): $CancellablePromise<string> {
+    return $Call.ByID(920372638, repoDir, name);
+}
+
+/**
  * RefreshRepo refreshes live status for a single repository (~50ms) and updates the cached snapshot.
  */
 export function RefreshRepo(repoPath: string): $CancellablePromise<gitops$0.RepoNode | null> {
     return $Call.ByID(869419237, repoPath).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType26($result);
     });
 }
 
@@ -309,11 +407,32 @@ export function RemoveSource(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * RemoveWorktree removes a linked worktree (force deletes even with changes).
+ */
+export function RemoveWorktree(repoDir: string, wtPath: string, force: boolean): $CancellablePromise<string> {
+    return $Call.ByID(1023406971, repoDir, wtPath, force);
+}
+
+/**
+ * Revert undoes a commit via an inverse commit (noCommit stages only).
+ */
+export function Revert(repoDir: string, hash: string, noCommit: boolean): $CancellablePromise<string> {
+    return $Call.ByID(911253048, repoDir, hash, noCommit);
+}
+
+/**
+ * RevertAbort aborts an in-progress revert.
+ */
+export function RevertAbort(repoDir: string): $CancellablePromise<string> {
+    return $Call.ByID(3418577338, repoDir);
+}
+
+/**
  * ScanWorkspace performs an explicit full scan + live git status enrichment across all configured repos.
  */
 export function ScanWorkspace(): $CancellablePromise<gitops$0.WorkspaceSnapshot> {
     return $Call.ByID(2829226648).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType22($result);
     });
 }
 
@@ -322,6 +441,15 @@ export function ScanWorkspace(): $CancellablePromise<gitops$0.WorkspaceSnapshot>
  */
 export function StageFiles(repoDir: string, paths: string[]): $CancellablePromise<void> {
     return $Call.ByID(2197486223, repoDir, paths);
+}
+
+/**
+ * StartAutoFetch launches a background goroutine that periodically fetches
+ * all configured repos and reports behind counts. Safe to call repeatedly;
+ * each call replaces the previous schedule (intervalSec <= 0 disables).
+ */
+export function StartAutoFetch(intervalSec: number): $CancellablePromise<void> {
+    return $Call.ByID(748554439, intervalSec);
 }
 
 /**
@@ -383,6 +511,13 @@ export function TogglePin(repoPath: string): $CancellablePromise<boolean> {
 }
 
 /**
+ * UnlockWorktree removes a worktree lock.
+ */
+export function UnlockWorktree(repoDir: string, wtPath: string): $CancellablePromise<string> {
+    return $Call.ByID(3723277691, repoDir, wtPath);
+}
+
+/**
  * UnstageFiles unstages selected paths (or all if paths is empty).
  */
 export function UnstageFiles(repoDir: string, paths: string[]): $CancellablePromise<void> {
@@ -394,17 +529,26 @@ const $$createType0 = gitops$0.RepoSource.createFrom;
 const $$createType1 = gitops$0.BatchOpItem.createFrom;
 const $$createType2 = $Create.Array($$createType1);
 const $$createType3 = translate$0.Result.createFrom;
-const $$createType4 = gitops$0.CommitDetail.createFrom;
-const $$createType5 = gitops$0.WorkingStatus.createFrom;
-const $$createType6 = gitops$0.BranchInfo.createFrom;
+const $$createType4 = $models.GitFetchStatus.createFrom;
+const $$createType5 = gitops$0.CommitDetail.createFrom;
+const $$createType6 = gitops$0.BlameLine.createFrom;
 const $$createType7 = $Create.Array($$createType6);
-const $$createType8 = gitops$0.CommitListResult.createFrom;
-const $$createType9 = gitops$0.StashEntry.createFrom;
+const $$createType8 = gitops$0.WorkingStatus.createFrom;
+const $$createType9 = gitops$0.BranchInfo.createFrom;
 const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = gitops$0.SubmoduleInfo.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = gitops$0.WorkspaceSnapshot.createFrom;
-const $$createType14 = gitops$0.ManifestMatch.createFrom;
+const $$createType11 = gitops$0.CommitListResult.createFrom;
+const $$createType12 = gitops$0.FileHistoryEntry.createFrom;
+const $$createType13 = $Create.Array($$createType12);
+const $$createType14 = gitops$0.StashEntry.createFrom;
 const $$createType15 = $Create.Array($$createType14);
-const $$createType16 = gitops$0.RepoNode.createFrom;
-const $$createType17 = $Create.Nullable($$createType16);
+const $$createType16 = gitops$0.SubmoduleInfo.createFrom;
+const $$createType17 = $Create.Array($$createType16);
+const $$createType18 = gitops$0.TagInfo.createFrom;
+const $$createType19 = $Create.Array($$createType18);
+const $$createType20 = gitops$0.WorktreeInfo.createFrom;
+const $$createType21 = $Create.Array($$createType20);
+const $$createType22 = gitops$0.WorkspaceSnapshot.createFrom;
+const $$createType23 = gitops$0.ManifestMatch.createFrom;
+const $$createType24 = $Create.Array($$createType23);
+const $$createType25 = gitops$0.RepoNode.createFrom;
+const $$createType26 = $Create.Nullable($$createType25);

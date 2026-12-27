@@ -2278,8 +2278,605 @@ tr.row-selected {
     .wb-error-pulse-overlay,
     #workbench.wb-shake,
     .wb-tab.wb-tab-pulse,
-    .chip-run-dot {
+    .chip-run-dot,
+    .tb-ts-live-dot,
+    .tb-panel.active,
+    .tb-tool-result.flash {
         animation: none !important;
         transition: none !important;
     }
+}
+
+/* ============================================================================
+   Docker Compose Lifecycle Panel
+   ============================================================================ */
+.compose-guide {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    background: var(--accent-dim);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--text-secondary);
+}
+.compose-guide strong {
+    color: var(--text);
+    margin-right: 6px;
+}
+
+.compose-action-hint {
+    border: 1px solid var(--border);
+    background: var(--bg-surface-2);
+    border-radius: var(--radius-sm);
+    padding: 9px 12px;
+    margin-top: 12px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+.compose-action-hint.is-danger {
+    border-color: var(--red-dim);
+    background: var(--red-dim);
+    color: var(--text);
+}
+
+.compose-cmd-preview {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--text-secondary);
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+}
+
+/* ============================================================================
+   Developer Toolbox — tabbed layout, single centered glass panel
+   (standalone window opened from the Launcher)
+   ============================================================================ */
+body.tool-standalone-toolbox .sidebar,
+body.tool-standalone-toolbox #global-context-bar,
+body.tool-standalone-toolbox #workbench {
+    display: none !important;
+}
+body.tool-standalone-toolbox .app-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+}
+
+#view-toolbox .view-header {
+    padding-bottom: 0;
+}
+#view-toolbox .view-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+.tb-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 24px 20px;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.tb-tabs {
+    padding: 3px;
+    gap: 3px;
+    flex-shrink: 0;
+    max-width: 100%;
+}
+
+.tb-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    padding: 5px 14px;
+}
+
+.tb-tab svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+.tb-panels {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.tb-panel {
+    display: none;
+    min-width: 0;
+}
+
+.tb-panel.active {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.toolbox-card {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--bg-elevated);
+    padding: 18px 22px 20px;
+    box-shadow: var(--shadow-sm);
+    min-width: 0;
+}
+
+/* Show the wallpaper through tool panels, exactly like Deploy's glass cards */
+body.has-bg .toolbox-card {
+    background: rgba(var(--panel-rgb), var(--panel-alpha)) !important;
+    backdrop-filter: blur(var(--panel-blur, 0px)) !important;
+    -webkit-backdrop-filter: blur(var(--panel-blur, 0px)) !important;
+}
+body.has-bg .tb-tabs {
+    background: rgba(var(--panel-rgb), var(--panel-alpha)) !important;
+    backdrop-filter: blur(var(--panel-blur, 0px)) !important;
+    -webkit-backdrop-filter: blur(var(--panel-blur, 0px)) !important;
+}
+
+.toolbox-card > h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text);
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+}
+
+.toolbox-card > h3 .view-subtitle {
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.tb-tool-result {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    line-height: 1.55;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-2);
+    min-height: 20px;
+}
+
+.tb-tool-result:empty {
+    display: none;
+}
+
+/* ==== Toolbox field groups — one aligned skeleton for every tool row ====
+   Each row is a single glass container: icon + borderless input + actions.
+   All rows share the same width, so inputs never look raggedly aligned. */
+.tb-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 12px;
+    background-color: var(--bg-surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+.tb-field:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+}
+.tb-field-ico {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--text-faint);
+    transition: color 0.14s ease;
+}
+.tb-field:focus-within .tb-field-ico {
+    color: var(--accent);
+}
+.tb-field > input,
+.tb-field > select {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background-color: transparent;
+    padding: 3px 0;
+    font-size: 12.8px;
+    color: var(--text);
+    outline: none;
+}
+.tb-field > input::placeholder {
+    color: var(--text-faint);
+}
+.tb-field > select {
+    flex: 0 0 auto;
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 3px 24px 3px 6px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%237f8ba3' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 6px center;
+    cursor: pointer;
+}
+.tb-field > input[type="number"]::-webkit-outer-spin-button,
+.tb-field > input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+.tb-field > .btn {
+    flex-shrink: 0;
+}
+.tb-field > .btn.btn-primary {
+    margin-left: 2px;
+}
+
+/* Glass layers: fields, textareas and result boxes let the wallpaper breathe
+   through (55% / 45% / 50% of the user's panel transparency), with blur. */
+body.has-bg .tb-field {
+    background-color: rgba(var(--panel-rgb), calc(var(--panel-alpha) * 0.55));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+body.has-bg .toolbox-card textarea {
+    background-color: rgba(var(--panel-rgb), calc(var(--panel-alpha) * 0.45));
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+body.has-bg .tb-tool-result {
+    background-color: rgba(var(--panel-rgb), calc(var(--panel-alpha) * 0.5));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+/* Direct textareas (JSON / Base64 editors) keep the classic skin when no
+   wallpaper is active. */
+.toolbox-card textarea {
+    background-color: var(--bg-surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    padding: 9px 12px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    outline: none;
+    resize: vertical;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+.toolbox-card textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-dim);
+}
+.toolbox-card ::placeholder {
+    color: var(--text-faint);
+}
+.toolbox-card .btn:active {
+    transform: scale(0.96);
+}
+
+/* ==== JSON split view: structure tree (left) + editor (right) ==== */
+.tb-json-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.tb-json-search-field {
+    flex: 1 1 240px;
+    max-width: 380px;
+    margin-left: auto;
+}
+.tb-json-split {
+    display: flex;
+    gap: 10px;
+    height: clamp(380px, calc(100vh - 300px), 580px);
+    min-height: 0;
+}
+.tb-json-tree-pane {
+    flex: 0 0 34%;
+    min-width: 225px;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-surface-2);
+    overflow: hidden;
+}
+body.has-bg .tb-json-tree-pane {
+    background-color: rgba(var(--panel-rgb), calc(var(--panel-alpha) * 0.55));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.tb-json-tree {
+    flex: 1;
+    overflow: auto;
+    padding: 7px 5px;
+    font-size: 12.3px;
+}
+.tb-json-empty {
+    padding: 18px 14px;
+    color: var(--text-faint);
+    font-size: 12px;
+    text-align: center;
+    line-height: 1.6;
+}
+#tb-json-split-editor,
+.tb-json-split > textarea {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    resize: none;
+}
+.tbj-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2.5px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    width: fit-content;
+    min-width: 100%;
+    /* rows are real <button>s for accessibility — reset native chrome */
+    background: none;
+    border: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+}
+.tbj-row:hover {
+    background: var(--bg-hover);
+}
+.tbj-row.tbj-active {
+    background: var(--accent-dim);
+    outline: 1px solid var(--accent-border);
+}
+.tbj-caret {
+    flex: 0 0 14px;
+    text-align: center;
+    color: var(--text-faint);
+    font-size: 10px;
+    user-select: none;
+}
+.tbj-key {
+    color: var(--text);
+    font-weight: 600;
+}
+.tbj-badge {
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--bg-hover);
+    color: var(--text-muted);
+}
+.tbj-badge.tbj-badge-obj,
+.tbj-badge.tbj-badge-arr {
+    color: var(--accent);
+}
+.tbj-preview {
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 300px;
+}
+.tbj-children {
+    margin: 0;
+    padding: 0 0 0 13px;
+    border-left: 1px solid var(--border);
+    margin-left: 12px;
+}
+.tbj-node.tbj-collapsed > .tbj-children {
+    display: none;
+}
+.tbj-stale-mark {
+    padding: 14px;
+    color: var(--text-faint);
+    font-size: 12px;
+}
+.tb-json-stale {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--yellow);
+    background: var(--yellow-dim);
+    border: 1px solid rgba(245, 165, 36, 0.3);
+    border-radius: var(--radius-xs);
+    padding: 5px 10px;
+}
+.tb-json-results {
+    flex: 1;
+    overflow: auto;
+    padding: 7px 5px;
+    font-size: 12.3px;
+}
+.tbj-result-head {
+    padding: 4px 8px;
+    font-size: 11px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+}
+.tbj-result-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    /* real <button> rows for a11y — reset native chrome */
+    background: none;
+    border: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    width: 100%;
+}
+.tbj-result-row:hover {
+    background: var(--bg-hover);
+}
+.tbj-result-path {
+    font-family: var(--font-mono);
+    font-size: 11.3px;
+    color: var(--accent);
+    word-break: break-all;
+}
+.tbj-result-val {
+    font-family: var(--font-mono);
+    font-size: 11.3px;
+    color: var(--text-secondary);
+    word-break: break-all;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* ==== Toolbox micro-animations ==== */
+@keyframes tbPanelIn {
+    from {
+        opacity: 0;
+        transform: translateY(7px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+.tb-panel.active {
+    animation: tbPanelIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tbResultIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+.tb-tool-result.flash {
+    animation: tbResultIn 0.2s ease-out;
+}
+
+.tb-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 2px 0;
+}
+
+.tb-ai-repair {
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+
+.tb-ai-repair:hover {
+    background: var(--accent-dim);
+}
+
+/* ==== Timestamp converter ==== */
+.tb-field-label {
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-faint);
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+}
+.tb-ts-tz-field > select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.tb-ts-now {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    padding: 11px 14px 12px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-2);
+}
+body.has-bg .tb-ts-now {
+    background-color: rgba(var(--panel-rgb), calc(var(--panel-alpha) * 0.5));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+.tb-ts-now-main {
+    min-width: 0;
+}
+.tb-ts-now-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-faint);
+}
+.tb-ts-live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 0 var(--accent-dim);
+    animation: tbLivePulse 1.6s ease-out infinite;
+}
+.tb-ts-now.paused .tb-ts-live-dot {
+    background: var(--text-faint);
+    animation: none;
+}
+@keyframes tbLivePulse {
+    0% { box-shadow: 0 0 0 0 var(--accent-dim); }
+    70% { box-shadow: 0 0 0 7px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+.tb-ts-now-value {
+    font-size: 23px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+.tb-ts-now-date {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+.tb-ts-now-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
 }

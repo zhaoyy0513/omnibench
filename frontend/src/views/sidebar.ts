@@ -640,6 +640,7 @@ export function initSidebar() {
         { id: "nav-images", view: "images" },
         { id: "nav-projects", view: "projects" },
         { id: "nav-nodes", view: "nodes" },
+        { id: "nav-sftp", view: "sftp" },
     ];
     for (const item of navButtons) {
         byId(item.id).addEventListener("click", () => onViewSwitched?.(item.view));

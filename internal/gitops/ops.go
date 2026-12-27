@@ -649,6 +649,236 @@ func BatchSafePull(ctx context.Context, repoPaths []string) []BatchOpItem {
 	return results
 }
 
+// TagInfo describes one Git tag with its target commit.
+type TagInfo struct {
+	Name    string `json:"name"`
+	Commit  string `json:"commit"`
+	Subject string `json:"subject"`
+	IsAnnotated bool `json:"isAnnotated"`
+}
+
+// ListTags returns all tags sorted by creatordate (newest first).
+func ListTags(ctx context.Context, repoDir string) ([]TagInfo, error) {
+	out, err := RunGit(ctx, repoDir, "for-each-ref",
+		"--sort=-creatordate",
+		"--format=%(refname:short)\x1f%(objectname:short)\x1f%(contents:subject)\x1f%(objecttype)",
+		"refs/tags")
+	if err != nil {
+		return nil, err
+	}
+	var tags []TagInfo
+	sc := bufio.NewScanner(strings.NewReader(out))
+	for sc.Scan() {
+		parts := strings.SplitN(sc.Text(), "\x1f", 4)
+		if len(parts) < 4 || strings.TrimSpace(parts[0]) == "" {
+			continue
+		}
+		tags = append(tags, TagInfo{
+			Name:        parts[0],
+			Commit:      parts[1],
+			Subject:     parts[2],
+			IsAnnotated: parts[3] == "tag",
+		})
+	}
+	return tags, nil
+}
+
+// CreateTag creates a tag at startPoint (or HEAD when empty). annotated tags
+// carry a message.
+func CreateTag(ctx context.Context, repoDir, name, startPoint, message string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", fmt.Errorf("Tag 名称不能为空")
+	}
+	point := strings.TrimSpace(startPoint)
+	if point == "" {
+		point = "HEAD"
+	}
+	if msg := strings.TrimSpace(message); msg != "" {
+		return RunGit(ctx, repoDir, "tag", "-a", name, "-m", msg, point)
+	}
+	return RunGit(ctx, repoDir, "tag", name, point)
+}
+
+// DeleteTag removes a local tag.
+func DeleteTag(ctx context.Context, repoDir, name string) (string, error) {
+	if strings.TrimSpace(name) == "" {
+		return "", fmt.Errorf("Tag 名称不能为空")
+	}
+	return RunGit(ctx, repoDir, "tag", "-d", name)
+}
+
+// PushTag pushes one tag (or all with "--tags") to the remote.
+func PushTag(ctx context.Context, repoDir, name string) (string, error) {
+	if strings.TrimSpace(name) == "--all" {
+		return RunGitNet(ctx, repoDir, "push", "origin", "--tags")
+	}
+	if strings.TrimSpace(name) == "" {
+		return "", fmt.Errorf("Tag 名称不能为空")
+	}
+	return RunGitNet(ctx, repoDir, "push", "origin", name)
+}
+
+// CherryPick applies the given commit(s) onto the current branch.
+func CherryPick(ctx context.Context, repoDir, hash string, noCommit bool) (string, error) {
+	h := strings.TrimSpace(hash)
+	if h == "" {
+		return "", fmt.Errorf("请选择要 Cherry-pick 的提交")
+	}
+	args := []string{"cherry-pick"}
+	if noCommit {
+		args = append(args, "--no-commit")
+	}
+	args = append(args, h)
+	return RunGit(ctx, repoDir, args...)
+}
+
+// CherryPickAbort aborts an in-progress cherry-pick and restores the branch.
+func CherryPickAbort(ctx context.Context, repoDir string) (string, error) {
+	return RunGit(ctx, repoDir, "cherry-pick", "--abort")
+}
+
+// Revert undoes the given commit(s) by creating inverse commits.
+func Revert(ctx context.Context, repoDir, hash string, noCommit bool) (string, error) {
+	h := strings.TrimSpace(hash)
+	if h == "" {
+		return "", fmt.Errorf("请选择要 Revert 的提交")
+	}
+	args := []string{"revert", "--no-edit"}
+	if noCommit {
+		args = append(args, "--no-commit")
+	}
+	args = append(args, h)
+	return RunGit(ctx, repoDir, args...)
+}
+
+// RevertAbort aborts an in-progress revert.
+func RevertAbort(ctx context.Context, repoDir string) (string, error) {
+	return RunGit(ctx, repoDir, "revert", "--abort")
+}
+
+// WorktreeInfo describes one linked worktree of a repository.
+type WorktreeInfo struct {
+	Path     string `json:"path"`
+	Head     string `json:"head"`
+	Branch   string `json:"branch,omitempty"` // empty when detached or bare
+	IsBare   bool   `json:"isBare"`
+	IsMain   bool   `json:"isMain"`
+	IsLocked bool   `json:"isLocked"`
+	Reason   string `json:"reason,omitempty"`
+}
+
+// ListWorktrees parses `git worktree list --porcelain` for repoDir.
+func ListWorktrees(ctx context.Context, repoDir string) ([]WorktreeInfo, error) {
+	out, err := RunGit(ctx, repoDir, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, err
+	}
+	var list []WorktreeInfo
+	var cur *WorktreeInfo
+	sc := bufio.NewScanner(strings.NewReader(out))
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case strings.HasPrefix(line, "worktree "):
+			cur = &WorktreeInfo{Path: filepath.FromSlash(strings.TrimPrefix(line, "worktree "))}
+			list = append(list, *cur)
+		case strings.HasPrefix(line, "HEAD "):
+			if cur != nil {
+				cur.Head = strings.TrimPrefix(line, "HEAD ")
+			}
+		case strings.HasPrefix(line, "branch "):
+			if cur != nil {
+				cur.Branch = strings.TrimPrefix(strings.TrimPrefix(line, "branch "), "refs/heads/")
+			}
+		case line == "bare":
+			if cur != nil {
+				cur.IsBare = true
+			}
+		case line == "locked":
+			if cur != nil {
+				cur.IsLocked = true
+			}
+		case strings.HasPrefix(line, "locked "):
+			if cur != nil {
+				cur.IsLocked = true
+				cur.Reason = strings.TrimPrefix(line, "locked ")
+			}
+		}
+		if cur != nil && len(list) > 0 {
+			list[len(list)-1] = *cur
+		}
+	}
+	for i := range list {
+		if i == 0 || list[i].IsBare {
+			continue
+		}
+		// The first entry is the main working tree unless it is bare.
+		if i == 1 && list[0].IsBare {
+			list[i].IsMain = true
+		}
+	}
+	if len(list) > 0 && !list[0].IsBare {
+		list[0].IsMain = true
+	}
+	return list, nil
+}
+
+// AddWorktree creates a new linked worktree at <repoDir>-based path wtPath,
+// optionally checking out newBranch from startPoint.
+func AddWorktree(ctx context.Context, repoDir, wtPath, newBranch, startPoint string) (string, error) {
+	wtPath = strings.TrimSpace(wtPath)
+	if wtPath == "" {
+		return "", fmt.Errorf("请填写 worktree 目标路径")
+	}
+	args := []string{"worktree", "add"}
+	if b := strings.TrimSpace(newBranch); b != "" {
+		args = append(args, "-b", b)
+	}
+	args = append(args, wtPath)
+	if p := strings.TrimSpace(startPoint); p != "" {
+		args = append(args, p)
+	}
+	return RunGit(ctx, repoDir, args...)
+}
+
+// RemoveWorktree deletes a linked worktree (refuses when it has modifications
+// unless force). prunedOnly removes stale administrative entries.
+func RemoveWorktree(ctx context.Context, repoDir, wtPath string, force bool) (string, error) {
+	wtPath = strings.TrimSpace(wtPath)
+	if wtPath == "" {
+		return "", fmt.Errorf("缺少 worktree 路径")
+	}
+	args := []string{"worktree", "remove"}
+	if force {
+		args = append(args, "--force")
+	}
+	args = append(args, wtPath)
+	out, err := RunGit(ctx, repoDir, args...)
+	if err != nil {
+		// Fall back to pruning stale entries when the path is already gone.
+		if force {
+			return RunGit(ctx, repoDir, "worktree", "prune")
+		}
+		return out, err
+	}
+	return out, nil
+}
+
+// LockWorktree / UnlockWorktree protect a worktree from accidental removal.
+func LockWorktree(ctx context.Context, repoDir, wtPath, reason string) (string, error) {
+	args := []string{"worktree", "lock"}
+	if r := strings.TrimSpace(reason); r != "" {
+		args = append(args, "--reason", r)
+	}
+	args = append(args, strings.TrimSpace(wtPath))
+	return RunGit(ctx, repoDir, args...)
+}
+
+func UnlockWorktree(ctx context.Context, repoDir, wtPath string) (string, error) {
+	return RunGit(ctx, repoDir, "worktree", "unlock", strings.TrimSpace(wtPath))
+}
+
 // InferRepoNameFromURL derives a clean default folder name from an HTTPS or SSH Git URL.
 func InferRepoNameFromURL(repoURL string) string {
 	s := strings.TrimSpace(repoURL)

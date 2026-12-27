@@ -16,6 +16,7 @@ import type { BatchOpItem, RepoNode, WorkspaceSnapshot } from "../../../bindings
 import { copyText, describeError } from "../../utils";
 import { showToast } from "../../ui/toast-confirm";
 import { pickAIModel } from "../mount";
+import { RepoKindBadge } from "./RepoKindBadge";
 import { Button } from "../../components/ui/Button";
 
 export interface OverviewBoardProps {
@@ -48,21 +49,28 @@ export function OverviewBoard({
     const [copiedSummary, setCopiedSummary] = React.useState(false);
 
     const allRepos = (snapshot?.allRepos || []).filter((r): r is RepoNode => Boolean(r));
-    const dirtyCount = allRepos.filter((r) => r.dirtyCount > 0).length;
-    const syncCount = allRepos.filter((r) => r.ahead > 0 || r.behind > 0).length;
-    const driftCount = allRepos.filter(
-        (r) => r.submoduleDrift > 0 || r.submoduleStatus === "drifted" || r.submoduleStatus === "uninitialized",
-    ).length;
-
-    const filtered = allRepos.filter((r) => {
-        if (filter === "dirty") return r.dirtyCount > 0;
-        if (filter === "sync") return r.ahead > 0 || r.behind > 0;
-        if (filter === "hierarchy") return r.kind !== "standalone";
-        if (filter === "drift") {
-            return r.submoduleDrift > 0 || r.submoduleStatus === "drifted" || r.submoduleStatus === "uninitialized";
-        }
-        return true;
-    });
+    const related = allRepos.filter((r) => r.kind === "submodule" || r.submoduleCount > 0);
+    const hasSubmodules = related.length > 0;
+    const groups: Record<FilterKey, RepoNode[]> = {
+        all: allRepos,
+        dirty: allRepos.filter((r) => r.dirtyCount > 0),
+        sync: allRepos.filter((r) => r.ahead > 0 || r.behind > 0),
+        hierarchy: related,
+        // 父仓的 submoduleDrift 是汇总值，不能和子模块本身重复计数。
+        drift: related.filter((r) => r.kind === "submodule" &&
+            (r.submoduleStatus === "drifted" || r.submoduleStatus === "uninitialized" || r.submoduleStatus === "conflict")),
+    };
+    const filters: [FilterKey, string][] = [
+        ["all", `全部 (${allRepos.length})`],
+        ["dirty", `有改动 (${groups.dirty.length})`],
+        ["sync", `待同步 (${groups.sync.length})`],
+    ];
+    if (hasSubmodules) {
+        filters.push(["hierarchy", "父仓与子模块"], ["drift", `子模块异常 (${groups.drift.length})`]);
+    } else if (filter === "hierarchy" || filter === "drift") {
+        setFilter("all");
+    }
+    const filtered = groups[filter];
 
     const runBatch = async (kind: "fetch" | "pull") => {
         const targets = filtered.filter((r) => r.submoduleStatus !== "uninitialized").map((r) => r.path);
@@ -142,37 +150,31 @@ export function OverviewBoard({
     return (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden p-4 gap-3" data-tour="git-overview">
             {/* KPI Row */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0">
+            <div className={`grid gap-3 shrink-0 ${hasSubmodules ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"}`}>
                 <div className="et-glass-card rounded-xl p-3 border border-[var(--border)]">
                     <div className="text-[11px] font-semibold text-[var(--text-faint)]">受管仓库总数</div>
                     <div className="text-[22px] font-extrabold text-[var(--text)] mt-0.5">{allRepos.length}</div>
                 </div>
                 <div className="et-glass-card rounded-xl p-3 border border-[var(--border)]">
                     <div className="text-[11px] font-semibold text-[var(--text-faint)]">有未提交改动</div>
-                    <div className="text-[22px] font-extrabold text-amber-500 mt-0.5">{dirtyCount}</div>
+                    <div className="text-[22px] font-extrabold text-amber-500 mt-0.5">{groups.dirty.length}</div>
                 </div>
                 <div className="et-glass-card rounded-xl p-3 border border-[var(--border)]">
                     <div className="text-[11px] font-semibold text-[var(--text-faint)]">待推送 / 待拉取</div>
-                    <div className="text-[22px] font-extrabold text-blue-500 mt-0.5">{syncCount}</div>
+                    <div className="text-[22px] font-extrabold text-blue-500 mt-0.5">{groups.sync.length}</div>
                 </div>
-                <div className="et-glass-card rounded-xl p-3 border border-[var(--border)]">
-                    <div className="text-[11px] font-semibold text-[var(--text-faint)]">子仓指针偏移 / 未初始化</div>
-                    <div className="text-[22px] font-extrabold text-purple-500 mt-0.5">{driftCount}</div>
-                </div>
+                {hasSubmodules && (
+                    <div className="et-glass-card rounded-xl p-3 border border-[var(--border)]">
+                        <div className="text-[11px] font-semibold text-[var(--text-faint)]">子模块异常</div>
+                        <div className="text-[22px] font-extrabold text-[var(--text)] mt-0.5">{groups.drift.length}</div>
+                    </div>
+                )}
             </div>
 
             {/* Filter & Batch Action Bar */}
             <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
                 <div className="flex items-center gap-1 flex-wrap">
-                    {(
-                        [
-                            ["all", `全部 (${allRepos.length})`],
-                            ["dirty", `有改动 (${dirtyCount})`],
-                            ["sync", `待同步 (${syncCount})`],
-                            ["hierarchy", "父/子/Worktree"],
-                            ["drift", `子仓偏移 (${driftCount})`],
-                        ] as Array<[FilterKey, string]>
-                    ).map(([k, lbl]) => (
+                    {filters.map(([k, lbl]) => (
                         <button
                             key={k}
                             type="button"
@@ -329,14 +331,14 @@ export function OverviewBoard({
                 {filtered.length === 0 ? (
                     <div className="p-10 text-center text-[12.5px] text-[var(--text-faint)]">
                         {allRepos.length === 0
-                            ? "还没有添加 Git 仓库，请点击左侧「扫描工作区」或「+ 单仓」开始。"
+                            ? "还没有添加 Git 仓库，请点击左侧「扫描目录」或「单仓」开始。"
                             : "当前筛选条件下没有匹配的仓库。"}
                     </div>
                 ) : (
                     <table className="w-full text-left border-collapse text-[12px]">
                         <thead className="sticky top-0 bg-[var(--bg-surface-2)] border-b border-[var(--border)] text-[11px] text-[var(--text-faint)]">
                             <tr>
-                                <th className="py-2 px-3">仓库 / 拓扑</th>
+                                <th className="py-2 px-3">仓库</th>
                                 <th className="py-2 px-3">当前分支</th>
                                 <th className="py-2 px-3">工作区状态</th>
                                 <th className="py-2 px-3">远端同步</th>
@@ -354,17 +356,7 @@ export function OverviewBoard({
                                     <td className="py-2 px-3">
                                         <div className="flex items-center gap-1.5">
                                             <span className="font-bold text-[var(--text)]">{repo.name}</span>
-                                            {repo.kind !== "standalone" && (
-                                                <span className={`git-kind-badge git-kind-${repo.kind}`}>
-                                                    {repo.kind === "parent"
-                                                        ? "父仓"
-                                                        : repo.kind === "submodule"
-                                                          ? "SUB"
-                                                          : repo.kind === "nested"
-                                                            ? "嵌套"
-                                                            : "WT"}
-                                                </span>
-                                            )}
+                                            <RepoKindBadge repo={repo} />
                                         </div>
                                         <div className="text-[10.5px] font-mono text-[var(--text-faint)] truncate max-w-[260px]">
                                             {repo.path}
@@ -377,14 +369,21 @@ export function OverviewBoard({
                                         </span>
                                     </td>
                                     <td className="py-2 px-3">
-                                        {repo.dirtyCount > 0 ? (
+                                        {repo.kind === "submodule" && repo.submoduleStatus === "uninitialized" ? (
+                                            <span className="text-amber-500 font-semibold">未初始化</span>
+                                        ) : repo.dirtyCount > 0 ? (
                                             <span className="text-amber-500 font-bold">● {repo.dirtyCount} 项未提交</span>
                                         ) : (
                                             <span className="text-emerald-500 font-semibold">✔ 干净</span>
                                         )}
-                                        {repo.submoduleDrift > 0 && (
+                                        {repo.kind === "submodule" && (repo.submoduleStatus === "drifted" || repo.submoduleStatus === "conflict") && (
+                                            <span className="ml-2 text-amber-500 font-semibold">
+                                                {repo.submoduleStatus === "drifted" ? "指针偏移" : "指针冲突"}
+                                            </span>
+                                        )}
+                                        {repo.submoduleCount > 0 && repo.submoduleDrift > 0 && (
                                             <span className="ml-2 text-purple-400 font-bold">
-                                                ⚠ {repo.submoduleDrift} 子仓偏移
+                                                ⚠ {repo.submoduleDrift} 个子模块异常
                                             </span>
                                         )}
                                     </td>
@@ -392,7 +391,9 @@ export function OverviewBoard({
                                         {repo.ahead > 0 && <span className="text-emerald-500 mr-2">↑{repo.ahead}</span>}
                                         {repo.behind > 0 && <span className="text-red-500">↓{repo.behind}</span>}
                                         {repo.ahead === 0 && repo.behind === 0 && (
-                                            <span className="text-[var(--text-faint)]">已同步</span>
+                                            <span className="text-[var(--text-faint)]">
+                                                {repo.submoduleStatus === "uninitialized" ? "—" : "已同步"}
+                                            </span>
                                         )}
                                     </td>
                                     <td className="py-2 px-3 max-w-[260px]">

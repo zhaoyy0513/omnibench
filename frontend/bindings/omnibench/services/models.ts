@@ -141,6 +141,45 @@ export class CreateContainerRequest {
 }
 
 /**
+ * GitFetchStatus reports the result of the most recent auto-fetch cycle.
+ */
+export class GitFetchStatus {
+    "running": boolean;
+    "lastRun"?: string;
+    "reposFetched": number;
+
+    /**
+     * "repo (branch): behind N" entries
+     */
+    "behind"?: string[];
+    "error"?: string;
+
+    /** Creates a new GitFetchStatus instance. */
+    constructor($$source: Partial<GitFetchStatus> = {}) {
+        if (!("running" in $$source)) {
+            this["running"] = false;
+        }
+        if (!("reposFetched" in $$source)) {
+            this["reposFetched"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GitFetchStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GitFetchStatus {
+        const $$createField3_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("behind" in $$parsedSource) {
+            $$parsedSource["behind"] = $$createField3_0($$parsedSource["behind"]);
+        }
+        return new GitFetchStatus($$parsedSource as Partial<GitFetchStatus>);
+    }
+}
+
+/**
  * LogEvent is one line of container log output, pushed to the frontend over
  * the "docker:log" event. RequestID lets multiple log panels (or a panel
  * that got reopened after switching containers) tell their lines apart.
@@ -648,6 +687,147 @@ export class PingResult {
 }
 
 /**
+ * PortEntry mirrors sysutil.PortEntry for bindings.
+ */
+export class PortEntry {
+    "protocol": string;
+    "local": string;
+    "port": number;
+    "state": string;
+    "pid": number;
+
+    /** Creates a new PortEntry instance. */
+    constructor($$source: Partial<PortEntry> = {}) {
+        if (!("protocol" in $$source)) {
+            this["protocol"] = "";
+        }
+        if (!("local" in $$source)) {
+            this["local"] = "";
+        }
+        if (!("port" in $$source)) {
+            this["port"] = 0;
+        }
+        if (!("state" in $$source)) {
+            this["state"] = "";
+        }
+        if (!("pid" in $$source)) {
+            this["pid"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PortEntry instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PortEntry {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PortEntry($$parsedSource as Partial<PortEntry>);
+    }
+}
+
+/**
+ * PortInspectResult is what the frontend toolbox renders.
+ */
+export class PortInspectResult {
+    "port": number;
+    "entries": PortEntry[];
+    "procs": ProcessInfo[];
+
+    /** Creates a new PortInspectResult instance. */
+    constructor($$source: Partial<PortInspectResult> = {}) {
+        if (!("port" in $$source)) {
+            this["port"] = 0;
+        }
+        if (!("entries" in $$source)) {
+            this["entries"] = [];
+        }
+        if (!("procs" in $$source)) {
+            this["procs"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PortInspectResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PortInspectResult {
+        const $$createField1_0 = $$createType9;
+        const $$createField2_0 = $$createType11;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("entries" in $$parsedSource) {
+            $$parsedSource["entries"] = $$createField1_0($$parsedSource["entries"]);
+        }
+        if ("procs" in $$parsedSource) {
+            $$parsedSource["procs"] = $$createField2_0($$parsedSource["procs"]);
+        }
+        return new PortInspectResult($$parsedSource as Partial<PortInspectResult>);
+    }
+}
+
+/**
+ * ProcessInfo mirrors sysutil.ProcessInfo for bindings.
+ */
+export class ProcessInfo {
+    "name": string;
+    "pid": number;
+    "memory"?: string;
+
+    /** Creates a new ProcessInfo instance. */
+    constructor($$source: Partial<ProcessInfo> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("pid" in $$source)) {
+            this["pid"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ProcessInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ProcessInfo {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ProcessInfo($$parsedSource as Partial<ProcessInfo>);
+    }
+}
+
+/**
+ * SftpFileContent is a downloaded remote text file.
+ */
+export class SftpFileContent {
+    "path": string;
+    "content": string;
+    "size": number;
+
+    /** Creates a new SftpFileContent instance. */
+    constructor($$source: Partial<SftpFileContent> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("content" in $$source)) {
+            this["content"] = "";
+        }
+        if (!("size" in $$source)) {
+            this["size"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SftpFileContent instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SftpFileContent {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SftpFileContent($$parsedSource as Partial<SftpFileContent>);
+    }
+}
+
+/**
  * TermEvent carries raw PTY output bytes (or completion status) for one
  * interactive container shell session over the "docker:term" event.
  */
@@ -681,6 +861,43 @@ export class TermEvent {
     }
 }
 
+/**
+ * WallpaperSaveResult reports what happened when saving a previewed wallpaper
+ * into the local library, including content-dedup and format-conversion info.
+ */
+export class WallpaperSaveResult {
+    "path": string;
+    "fileName": string;
+    "duplicated": boolean;
+    "converted": boolean;
+
+    /** Creates a new WallpaperSaveResult instance. */
+    constructor($$source: Partial<WallpaperSaveResult> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("fileName" in $$source)) {
+            this["fileName"] = "";
+        }
+        if (!("duplicated" in $$source)) {
+            this["duplicated"] = false;
+        }
+        if (!("converted" in $$source)) {
+            this["converted"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WallpaperSaveResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WallpaperSaveResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new WallpaperSaveResult($$parsedSource as Partial<WallpaperSaveResult>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = MarkdownPinnedTrans.createFrom;
@@ -690,3 +907,7 @@ const $$createType4 = $Create.Array($$createType3);
 const $$createType5 = $Create.Map($Create.Any, $Create.Any);
 const $$createType6 = MarkdownDocTransState.createFrom;
 const $$createType7 = $Create.Map($Create.Any, $$createType6);
+const $$createType8 = PortEntry.createFrom;
+const $$createType9 = $Create.Array($$createType8);
+const $$createType10 = ProcessInfo.createFrom;
+const $$createType11 = $Create.Array($$createType10);

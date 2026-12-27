@@ -17,7 +17,10 @@ import (
 // streams raw binary stdout into dst while capturing stderr for diagnostics.
 func ReadBinary(ctx context.Context, t target.Target, dst io.Writer, args ...string) error {
 	if !usesSSH(t) {
-		cmd := localCommand(ctx, t, args)
+		cmd, err := localCommand(ctx, t, args)
+		if err != nil {
+			return fmt.Errorf("docker %s: %w", strings.Join(args, " "), err)
+		}
 		var stderr bytes.Buffer
 		cmd.Stdout = dst
 		cmd.Stderr = &stderr
@@ -67,7 +70,10 @@ func ReadBinary(ctx context.Context, t target.Target, dst io.Writer, args ...str
 // onLine.
 func WriteBinaryAndStream(ctx context.Context, t target.Target, stdin io.Reader, onLine func(string), args ...string) error {
 	if !usesSSH(t) {
-		cmd := localCommand(ctx, t, args)
+		cmd, err := localCommand(ctx, t, args)
+		if err != nil {
+			return fmt.Errorf("docker %s: %w", strings.Join(args, " "), err)
+		}
 		cmd.Stdin = stdin
 		return streamLocal(cmd, onLine)
 	}

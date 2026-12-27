@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -25,6 +26,12 @@ const mdDocSystemPrompt = `你是一位资深软件工程师兼专业技术文�
 4. 保留代码标识符、类名、变量名、命令行、文件路径、Commit Hash 与专业技术术语。
 5. 只输出翻译后的 Markdown 正文本身，严禁在外层包裹 ` + "```markdown" + ` 代码块或添加任何解释。`
 
+// jsonRepairSystemPrompt drives the toolbox "AI 修复 JSON" feature.
+const jsonRepairSystemPrompt = `你是资深 JSON 修复专家。用户会提供一段语法错误的 JSON，请只输出修复后的合法 JSON 文本：
+1. 只修复语法错误（引号缺失、单引号、尾逗号、多余/缺失逗号、括号不匹配、非法转义、中文标点等），严禁改动任何键名、数据值与数据结构语义。
+2. 严禁输出任何解释、注释、开场白或 Markdown 代码围栏。
+3. 输出必须是能被标准 JSON 解析器直接解析的单一 JSON 文本。`
+
 // TranslateService exposes Google Translate and multi-protocol AI translation
 // (OpenAI Chat Completions, OpenAI Responses, Anthropic Messages) backed by
 // the shared global AI settings.
@@ -47,6 +54,60 @@ func NewTranslateService(store *settings.Store) *TranslateService {
 		docCancels:      make(map[uint64]context.CancelFunc),
 		bilingualCancel: make(map[uint64]context.CancelFunc),
 	}
+}
+
+// glossaryPromptFor builds the terminology-table instruction block appended to
+// AI translation prompts. Only terms that actually occur in the source text
+// (case-insensitive) are included, keeping prompts small. Returns "" when the
+// glossary is empty or nothing matches.
+func glossaryPromptFor(entries []settings.TranslateGlossaryEntry, text string) string {
+	if len(entries) == 0 || strings.TrimSpace(text) == "" {
+		return ""
+	}
+	lower := strings.ToLower(text)
+	var lines []string
+	for _, e := range entries {
+		term := strings.TrimSpace(e.Term)
+		tr := strings.TrimSpace(e.Translation)
+		if term == "" || tr == "" {
+			continue
+		}
+		if strings.Contains(lower, strings.ToLower(term)) {
+			lines = append(lines, "- "+term+" → "+tr)
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\n\n【术语表】以下术语在译文中必须严格使用指定的固定译法，不得意译或改用其他叫法：\n" +
+		strings.Join(lines, "\n")
+}
+
+// glossaryBlock loads the saved glossary and builds its prompt block for text.
+func (s *TranslateService) glossaryBlock(text string) string {
+	cfg, err := s.settings.Get()
+	if err != nil {
+		return ""
+	}
+	return glossaryPromptFor(cfg.TranslateGlossary, text)
+}
+
+// GetTranslateGlossary returns the persisted translator terminology table.
+func (s *TranslateService) GetTranslateGlossary() ([]settings.TranslateGlossaryEntry, error) {
+	cfg, err := s.settings.Get()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.TranslateGlossary == nil {
+		return []settings.TranslateGlossaryEntry{}, nil
+	}
+	return cfg.TranslateGlossary, nil
+}
+
+// SaveTranslateGlossary replaces the terminology table (normalized by the
+// settings store) and returns the saved entries.
+func (s *TranslateService) SaveTranslateGlossary(entries []settings.TranslateGlossaryEntry) ([]settings.TranslateGlossaryEntry, error) {
+	return s.settings.SetTranslateGlossary(entries)
 }
 
 func (s *TranslateService) registerDocCancel(cancel context.CancelFunc) uint64 {
@@ -241,6 +302,8 @@ func (s *TranslateService) TranslateWithMode(text, sourceLang, targetLang, mode 
 	} else if mode == "md_doc" {
 		sysPrompt = mdDocSystemPrompt
 	}
+	// Terminology table: pin matching terms to their fixed translations.
+	sysPrompt += s.glossaryBlock(text)
 	return translate.TranslateAI(ctx, translate.AIConfig{
 		Protocol:     cfg.AIProtocol,
 		BaseURL:      cfg.AIBaseURL,
@@ -280,12 +343,14 @@ func (s *TranslateService) TranslateBatch(texts []string, sourceLang, targetLang
 	if model == "" {
 		model = strings.TrimSpace(cfg.AIModel)
 	}
+	// Terminology table applies to the combined batch text.
+	batchText := strings.Join(texts, "\n")
 	return translate.TranslateAIBatch(ctx, translate.AIConfig{
 		Protocol:     cfg.AIProtocol,
 		BaseURL:      cfg.AIBaseURL,
 		APIKey:       cfg.AIAPIKey,
 		Model:        model,
-		SystemPrompt: cfg.TranslateSystemPrompt,
+		SystemPrompt: cfg.TranslateSystemPrompt + s.glossaryBlock(batchText),
 	}, texts, sourceLang, targetLang)
 }
 
@@ -324,6 +389,54 @@ func stripOuterMarkdownFence(s string) string {
 	}
 	inner := trimmed[firstNL+1 : len(trimmed)-3]
 	return strings.TrimSpace(inner)
+}
+
+// cleanRepairedJSON strips any markdown fence the model may have wrapped the
+// answer in (```json / ```), trims padding, and refuses to return anything
+// that still fails json.Valid — so the toolbox never replaces broken JSON
+// with silently-invalid "repaired" JSON.
+func cleanRepairedJSON(out string) (string, error) {
+	cleaned := strings.TrimSpace(out)
+	if strings.HasPrefix(cleaned, "```") && strings.HasSuffix(cleaned, "```") {
+		firstNL := strings.Index(cleaned, "\n")
+		if firstNL >= 0 {
+			cleaned = strings.TrimSpace(cleaned[firstNL+1 : len(cleaned)-3])
+		}
+	}
+	if cleaned == "" || !json.Valid([]byte(cleaned)) {
+		return "", fmt.Errorf("AI 返回的内容仍不是合法 JSON，请检查原文后重试")
+	}
+	return cleaned, nil
+}
+
+// RepairBrokenJSON sends syntax-broken JSON to the global AI and returns
+// strictly-validated repaired JSON.
+func (s *TranslateService) RepairBrokenJSON(broken string) (string, error) {
+	broken = strings.TrimSpace(broken)
+	if broken == "" {
+		return "", fmt.Errorf("没有可修复的内容，请先粘贴出错的 JSON")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	cfg, err := s.settings.Get()
+	if err != nil {
+		return "", err
+	}
+	model := strings.TrimSpace(cfg.TranslateAIModel)
+	if model == "" {
+		model = strings.TrimSpace(cfg.AIModel)
+	}
+	res, err := translate.TranslateAI(ctx, translate.AIConfig{
+		Protocol:     cfg.AIProtocol,
+		BaseURL:      cfg.AIBaseURL,
+		APIKey:       cfg.AIAPIKey,
+		Model:        model,
+		SystemPrompt: jsonRepairSystemPrompt,
+	}, broken, "", "")
+	if err != nil {
+		return "", err
+	}
+	return cleanRepairedJSON(res.Text)
 }
 
 // OptimizeMarkdown beautifies and formats either a full Markdown document

@@ -273,12 +273,16 @@ export function SaveTextFile(title: string, defaultFilename: string, content: st
 }
 
 /**
- * SaveWallpaperToLibrary decodes a previewed data URL and writes it into the
- * user's local wallpaper library directory so it can later be rotated via the
- * "local_dir" wallpaper source.
+ * SaveWallpaperToLibrary decodes a previewed data URL, converts webp sources
+ * into gallery-friendly formats and writes it into the user's local wallpaper
+ * library so it can later be rotated via the "local_dir" wallpaper source.
+ * Identical content is detected via size-prefiltered byte comparison, so
+ * re-saving the same picture never creates a second file.
  */
-export function SaveWallpaperToLibrary(dataURL: string, title: string, dir: string): $CancellablePromise<string> {
-    return $Call.ByID(3988989262, dataURL, title, dir);
+export function SaveWallpaperToLibrary(dataURL: string, title: string, dir: string): $CancellablePromise<$models.WallpaperSaveResult> {
+    return $Call.ByID(3988989262, dataURL, title, dir).then(($result: any) => {
+        return $$createType10($result);
+    });
 }
 
 /**
@@ -311,6 +315,15 @@ export function SetLanguage(lang: string): $CancellablePromise<void> {
     return $Call.ByID(394516557, lang);
 }
 
+/**
+ * SetModuleWallpaper stores (or clears, with an empty dataURL) an independent
+ * wallpaper override for one module window. Modules without an override keep
+ * following the launcher wallpaper.
+ */
+export function SetModuleWallpaper($module: string, dataURL: string): $CancellablePromise<void> {
+    return $Call.ByID(3702441215, $module, dataURL);
+}
+
 export function SetPanelOpacity(opacity: number): $CancellablePromise<void> {
     return $Call.ByID(2056835144, opacity);
 }
@@ -334,3 +347,4 @@ const $$createType6 = $models.MarkdownHistoryEntry.createFrom;
 const $$createType7 = $Create.Array($$createType6);
 const $$createType8 = $models.MarkdownFileResult.createFrom;
 const $$createType9 = $models.MarkdownFolderResult.createFrom;
+const $$createType10 = $models.WallpaperSaveResult.createFrom;

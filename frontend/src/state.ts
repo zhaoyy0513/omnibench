@@ -13,7 +13,7 @@ import type { Project } from "../bindings/omnibench/internal/project/models";
 import type { PingResult } from "../bindings/omnibench/services/models";
 import { localTargetName } from "./i18n";
 
-export type ViewName = "containers" | "images" | "projects" | "nodes" | "markdown";
+export type ViewName = "containers" | "images" | "projects" | "nodes" | "sftp" | "toolbox" | "markdown";
 export type ThemeMode = "system" | "dark" | "light";
 export type DockPosition = "bottom" | "right";
 export type UiDensity = "standard" | "compact";
@@ -114,6 +114,13 @@ export function applyTheme(mode: ThemeMode) {
         resolved = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
     }
     document.documentElement.setAttribute("data-theme", resolved);
+    // Persist the RESOLVED theme so the inline anti-flash script in index.html
+    // can set the right data-theme before first paint on every window open.
+    try {
+        localStorage.setItem("omnibench-theme", resolved);
+    } catch {
+        /* localStorage unavailable — script falls back to prefers-color-scheme */
+    }
 }
 
 export function applyUiDensity(density: UiDensity) {

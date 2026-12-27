@@ -13,6 +13,7 @@ import {
     Pin,
     RefreshCw,
     Settings,
+    Tag,
     Terminal,
     Trash2,
     Upload,
@@ -29,19 +30,23 @@ import { openConfirm, showToast } from "../../ui/toast-confirm";
 import { Button } from "../../components/ui/Button";
 import { maybeStartOnboarding } from "../../ui/onboarding";
 import { RepoSidebar, type GitHistoryItem } from "./RepoSidebar";
+import { RepoKindBadge } from "./RepoKindBadge";
 import { OverviewBoard } from "./OverviewBoard";
 import { CommitTimeline } from "./CommitTimeline";
 import { StagingView } from "./StagingView";
 import { SubmodulePanel } from "./SubmodulePanel";
 import { ManifestSyncModal } from "./ManifestSyncModal";
 import { CloneRepoModal } from "./CloneRepoModal";
+import { TagsPanel } from "./TagsPanel";
+import { WorktreesPanel } from "./WorktreesPanel";
+import { AutoFetchControl } from "./AutoFetchControl";
 
 export interface GitAppProps {
     onOpenSettings: () => void;
     onOpenWallpaper: () => void;
 }
 
-type RepoTab = "timeline" | "staging" | "submodules";
+type RepoTab = "timeline" | "staging" | "submodules" | "tags" | "worktrees";
 
 const GIT_HISTORY_KEY = "omnibench:git-history-v1";
 
@@ -60,9 +65,20 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
     const [snapshot, setSnapshot] = React.useState<WorkspaceSnapshot | null>(null);
     const [loading, setLoading] = React.useState(false);
     const [selectedRepoPath, setSelectedRepoPath] = React.useState<string | null>(null);
+    const selectedRepo = React.useMemo<RepoNode | null>(() => {
+        if (!selectedRepoPath || !snapshot?.allRepos) return null;
+        return snapshot.allRepos.find((r) => r && r.path === selectedRepoPath) || null;
+    }, [selectedRepoPath, snapshot]);
+
+    const hasSubmodules = (selectedRepo?.submoduleCount ?? 0) > 0;
     const [activeTab, setActiveTab] = React.useState<RepoTab>("timeline");
+    if (activeTab === "submodules" && !hasSubmodules) setActiveTab("timeline");
     const [refreshTick, setRefreshTick] = React.useState(0);
     const [history, setHistory] = React.useState<GitHistoryItem[]>(() => readGitHistory());
+    /** File path to auto-query when jumping from a commit's changed file to 文件追溯. */
+    const [trailFile, setTrailFile] = React.useState<string | null>(null);
+    /** Commit hash to auto-select when jumping from file history back to the timeline. */
+    const [focusCommitHash, setFocusCommitHash] = React.useState<string | null>(null);
 
     // Branch switcher state
     const [branches, setBranches] = React.useState<BranchInfo[]>([]);
@@ -145,15 +161,13 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
             recordHistory(repo);
             if (targetTab) {
                 setActiveTab(targetTab);
-            } else if (activeTab === "submodules" && repo.kind !== "parent" && repo.submoduleCount === 0) {
-                setActiveTab("timeline");
             }
             void refreshSingleRepo(repo.path, false);
         },
-        [activeTab, recordHistory, refreshSingleRepo],
+        [recordHistory, refreshSingleRepo],
     );
 
-    // Auto-trigger first-run tour when switching into Timeline / Staging / Submodules
+    // Auto-trigger first-run tour when switching into Timeline / Staging / Submodules / Tags / Worktrees
     React.useEffect(() => {
         if (!selectedRepoPath) return;
         if (activeTab === "timeline") {
@@ -162,6 +176,10 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
             maybeStartOnboarding("git_staging", { delayMs: 360 });
         } else if (activeTab === "submodules") {
             maybeStartOnboarding("git_submodules", { delayMs: 360 });
+        } else if (activeTab === "tags") {
+            maybeStartOnboarding("git_tags", { delayMs: 360 });
+        } else if (activeTab === "worktrees") {
+            maybeStartOnboarding("git_worktrees", { delayMs: 360 });
         }
     }, [selectedRepoPath, activeTab]);
 
@@ -176,7 +194,11 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
             }
             if (repos.length === 0) return;
             if (tourId === "git_submodules") {
-                const parentRepo = repos.find((r) => r.kind === "parent" || r.submoduleCount > 0) || repos[0];
+                const parentRepo = repos.find((r) => r.submoduleCount > 0);
+                if (!parentRepo) {
+                    showToast("当前工作区没有包含 Git 子模块的仓库");
+                    return;
+                }
                 selectRepoWithHistory(parentRepo, "submodules");
             } else if (tourId === "git_staging") {
                 const target = repos.find((r) => r.path === selectedRepoPath) || repos[0];
@@ -184,6 +206,12 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
             } else if (tourId === "git_timeline") {
                 const target = repos.find((r) => r.path === selectedRepoPath) || repos[0];
                 selectRepoWithHistory(target, "timeline");
+            } else if (tourId === "git_tags") {
+                const target = repos.find((r) => r.path === selectedRepoPath) || repos[0];
+                selectRepoWithHistory(target, "tags");
+            } else if (tourId === "git_worktrees") {
+                const target = repos.find((r) => r.path === selectedRepoPath) || repos[0];
+                selectRepoWithHistory(target, "worktrees");
             }
         };
         window.addEventListener("omnibench:git-tour-nav", handler);
@@ -210,11 +238,6 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
     }, [selectedRepoPath]);
-
-    const selectedRepo = React.useMemo<RepoNode | null>(() => {
-        if (!selectedRepoPath || !snapshot?.allRepos) return null;
-        return snapshot.allRepos.find((r) => r && r.path === selectedRepoPath) || null;
-    }, [selectedRepoPath, snapshot]);
 
     const loadBranches = React.useCallback(async () => {
         if (!selectedRepoPath) {
@@ -380,9 +403,6 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
     const localBranches = filteredBranches.filter((b) => !b.isRemote);
     const remoteBranches = filteredBranches.filter((b) => b.isRemote);
 
-    const hasSubmodules =
-        selectedRepo && (selectedRepo.kind === "parent" || selectedRepo.submoduleCount > 0);
-
     return (
         <div className="git-shell">
             {/* Global Top Header */}
@@ -513,17 +533,7 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
                                         <span className="text-[14px] font-extrabold text-[var(--text)] truncate">
                                             {selectedRepo.name}
                                         </span>
-                                        {selectedRepo.kind !== "standalone" && (
-                                            <span className={`git-kind-badge git-kind-${selectedRepo.kind}`}>
-                                                {selectedRepo.kind === "parent"
-                                                    ? "父仓库"
-                                                    : selectedRepo.kind === "submodule"
-                                                      ? "SUB 子仓"
-                                                      : selectedRepo.kind === "nested"
-                                                        ? "嵌套子仓"
-                                                        : "Worktree"}
-                                            </span>
-                                        )}
+                                        <RepoKindBadge repo={selectedRepo} />
 
                                         {/* Fast Branch Switcher Popover (Ctrl+B) */}
                                         <div className="relative" onClick={(e) => e.stopPropagation()}>
@@ -705,6 +715,7 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
                                     </div>
 
                                     <div className="flex items-center gap-1.5 flex-wrap">
+                                        <AutoFetchControl />
                                         <Button
                                             variant="ghost"
                                             size="xs"
@@ -819,6 +830,27 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
                                             )}
                                         </button>
                                     )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab("tags")}
+                                        className={`git-tab-btn${activeTab === "tags" ? " active" : ""}`}
+                                        title="管理发布日期标签（Tag），并追溯单个文件的提交历史与逐行 Blame"
+                                    >
+                                        <Tag className="w-3.5 h-3.5 text-amber-400" />
+                                        <span>Tag 与文件追溯</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setTrailFile(null);
+                                            setActiveTab("worktrees");
+                                        }}
+                                        className={`git-tab-btn${activeTab === "worktrees" ? " active" : ""}`}
+                                        title="在多个目录同时检出不同分支（git worktree）"
+                                    >
+                                        <GitBranch className="w-3.5 h-3.5 text-purple-400" />
+                                        <span>Worktree 工作树</span>
+                                    </button>
                                 </div>
 
                                 {/* Active Tab Content */}
@@ -828,6 +860,12 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
                                         repoPath={selectedRepo.path}
                                         refreshTick={refreshTick}
                                         onRepoChanged={triggerRepoRefresh}
+                                        onOpenFileTrail={(filePath) => {
+                                            setTrailFile(filePath);
+                                            setActiveTab("tags");
+                                        }}
+                                        focusHash={focusCommitHash}
+                                        onCommitFocused={() => setFocusCommitHash(null)}
                                     />
                                 )}
                                 {activeTab === "staging" && (
@@ -848,6 +886,28 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
                                             setActiveTab("timeline");
                                         }}
                                         onOpenManifestSync={() => setManifestOpen(true)}
+                                        onRepoChanged={triggerRepoRefresh}
+                                    />
+                                )}
+                                {activeTab === "tags" && (
+                                    <TagsPanel
+                                        key={selectedRepo.path}
+                                        repoPath={selectedRepo.path}
+                                        refreshTick={refreshTick}
+                                        onRepoChanged={triggerRepoRefresh}
+                                        initialFile={trailFile}
+                                        onOpenCommit={(hash) => {
+                                            setTrailFile(null);
+                                            setFocusCommitHash(hash);
+                                            setActiveTab("timeline");
+                                        }}
+                                    />
+                                )}
+                                {activeTab === "worktrees" && (
+                                    <WorktreesPanel
+                                        key={selectedRepo.path}
+                                        repoPath={selectedRepo.path}
+                                        refreshTick={refreshTick}
                                         onRepoChanged={triggerRepoRefresh}
                                     />
                                 )}

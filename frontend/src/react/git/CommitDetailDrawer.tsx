@@ -1,8 +1,10 @@
 import * as React from "react";
 import {
+    ArrowRight,
     Check,
     Copy,
     GitBranchPlus,
+    MoreHorizontal,
     Sparkles,
     Square,
     X,
@@ -10,7 +12,7 @@ import {
 import { GitService } from "../../../bindings/omnibench/services";
 import type { CommitDetail, DiffFile } from "../../../bindings/omnibench/internal/gitops/models";
 import { copyText, describeError } from "../../utils";
-import { showToast } from "../../ui/toast-confirm";
+import { openConfirm, showToast } from "../../ui/toast-confirm";
 import { pickAIModel } from "../mount";
 import { Button } from "../../components/ui/Button";
 import { DiffViewer } from "./DiffViewer";
@@ -20,6 +22,10 @@ export interface CommitDetailDrawerProps {
     commitHash: string | null;
     onClose: () => void;
     onBranchCreated: () => void;
+    /** Jump to the "文件追溯" panel for a changed file. */
+    onOpenFileTrail?: (filePath: string) => void;
+    /** Called after a cherry-pick / revert changes the working tree or history. */
+    onOpsChanged?: () => void;
 }
 
 export function CommitDetailDrawer({
@@ -27,6 +33,8 @@ export function CommitDetailDrawer({
     commitHash,
     onClose,
     onBranchCreated,
+    onOpenFileTrail,
+    onOpsChanged,
 }: CommitDetailDrawerProps) {
     const [detail, setDetail] = React.useState<CommitDetail | null>(null);
     const [loading, setLoading] = React.useState(false);
@@ -35,9 +43,21 @@ export function CommitDetailDrawer({
     const [fileDiffLoading, setFileDiffLoading] = React.useState(false);
     const [copiedHash, setCopiedHash] = React.useState(false);
 
+    // Cherry-pick / Revert state
+    const [opBusy, setOpBusy] = React.useState(false);
+    const [opsMenuOpen, setOpsMenuOpen] = React.useState(false);
+
     // AI Explain state (cancellable)
     const [aiRunning, setAiRunning] = React.useState(false);
     const [aiResult, setAiResult] = React.useState("");
+
+    // Close the ops menu on outside click.
+    React.useEffect(() => {
+        if (!opsMenuOpen) return;
+        const close = () => setOpsMenuOpen(false);
+        window.addEventListener("click", close);
+        return () => window.removeEventListener("click", close);
+    }, [opsMenuOpen]);
 
     React.useEffect(() => {
         if (!commitHash || !repoPath) {
@@ -116,6 +136,48 @@ export function CommitDetailDrawer({
         }
     };
 
+    const handleCherryPick = () => {
+        if (!detail || opBusy) return;
+        setOpsMenuOpen(false);
+        openConfirm(
+            "Cherry-pick 此提交到当前分支？",
+            `会把提交 ${detail.shortHash}「${detail.subject}」的改动复制到当前分支（原提交保持不变）。`,
+            async () => {
+                setOpBusy(true);
+                try {
+                    await GitService.CherryPick(repoPath, detail.hash, false);
+                    showToast(`已 Cherry-pick ${detail.shortHash} 到当前分支`, "success");
+                    onOpsChanged?.();
+                } catch (err) {
+                    showToast(`Cherry-pick 失败：${describeError(err)}`, "error");
+                } finally {
+                    setOpBusy(false);
+                }
+            },
+        );
+    };
+
+    const handleRevert = () => {
+        if (!detail || opBusy) return;
+        setOpsMenuOpen(false);
+        openConfirm(
+            "Revert 撤销此提交？",
+            `会新建一个反向提交来抵消 ${detail.shortHash}「${detail.subject}」的改动（不会改写历史，适合已推送的提交）。`,
+            async () => {
+                setOpBusy(true);
+                try {
+                    await GitService.Revert(repoPath, detail.hash, false);
+                    showToast(`已创建反向提交撤销 ${detail.shortHash}`, "success");
+                    onOpsChanged?.();
+                } catch (err) {
+                    showToast(`Revert 失败：${describeError(err)}`, "error");
+                } finally {
+                    setOpBusy(false);
+                }
+            },
+        );
+    };
+
     if (!commitHash) return null;
 
     return (
@@ -165,6 +227,42 @@ export function CommitDetailDrawer({
                         <GitBranchPlus className="w-3.5 h-3.5" />
                         <span>切新分支</span>
                     </Button>
+                    <div className="relative" onClick={(e) => e.stopPropagation()}>
+                        <Button
+                            variant="ghost"
+                            size="xs"
+                            disabled={opBusy}
+                            onClick={() => setOpsMenuOpen((v) => !v)}
+                            title="更多操作：Cherry-pick 复制提交 / Revert 撤销提交"
+                        >
+                            <MoreHorizontal className="w-3.5 h-3.5" />
+                            <span>更多</span>
+                        </Button>
+                        {opsMenuOpen && (
+                            <div className="git-ops-menu" role="menu">
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="git-ops-item"
+                                    onClick={handleCherryPick}
+                                    title="把此提交的改动复制到当前分支"
+                                >
+                                    <ArrowRight className="w-3.5 h-3.5 text-emerald-500" />
+                                    <span>Cherry-pick 到当前分支</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="git-ops-item"
+                                    onClick={handleRevert}
+                                    title="生成一个反向提交来撤销此提交"
+                                >
+                                    <ArrowRight className="w-3.5 h-3.5 text-red-400 rotate-180" />
+                                    <span>Revert 撤销此提交</span>
+                                </button>
+                            </div>
+                        )}
+                    </div>
                     <button
                         type="button"
                         onClick={onClose}
@@ -254,6 +352,19 @@ export function CommitDetailDrawer({
                                         {f.additions > 0 && <span className="text-emerald-500 mr-1">+{f.additions}</span>}
                                         {f.deletions > 0 && <span className="text-red-500">-{f.deletions}</span>}
                                     </span>
+                                )}
+                                {onOpenFileTrail && (
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onOpenFileTrail(f.path);
+                                        }}
+                                        title="在「文件追溯」中查看此文件的提交历史与逐行 Blame"
+                                        className="p-0.5 rounded text-[var(--text-faint)] hover:text-[var(--accent)] cursor-pointer shrink-0"
+                                    >
+                                        <ArrowRight className="w-3 h-3" />
+                                    </button>
                                 )}
                             </div>
                         ))}

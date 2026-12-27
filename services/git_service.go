@@ -15,6 +15,8 @@ import (
 	"omnibench/internal/project"
 	"omnibench/internal/settings"
 	"omnibench/internal/translate"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // GitService exposes multi-repo discovery, parent/submodule/worktree topology,
@@ -27,6 +29,16 @@ type GitService struct {
 	aiMu     sync.Mutex
 	aiCancel context.CancelFunc
 	aiSeq    uint64
+
+	autoMu          sync.Mutex
+	autoStop        chan struct{}
+	autoInterval    int
+	autoStatus      GitFetchStatus
+	autoLastFetched int
+}
+
+func init() {
+	application.RegisterEvent[GitFetchStatus]("git:autofetch")
 }
 
 func NewGitService(store *gitops.Store, projects *project.Store, settingsStore *settings.Store) *GitService {
@@ -514,6 +526,308 @@ func (s *GitService) BatchFetch(repoPaths []string) []gitops.BatchOpItem {
 // BatchSafePull pulls clean repositories and skips dirty ones safely.
 func (s *GitService) BatchSafePull(repoPaths []string) []gitops.BatchOpItem {
 	return gitops.BatchSafePull(context.Background(), repoPaths)
+}
+
+// ============================================================================
+// Tags / Cherry-pick / Revert / File History / Blame / Worktrees
+// ============================================================================
+
+// ListTags returns all tags in repoDir, newest first.
+func (s *GitService) ListTags(repoDir string) ([]gitops.TagInfo, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return gitops.ListTags(ctx, repoDir)
+}
+
+// CreateTag creates a lightweight or annotated tag at startPoint (default HEAD).
+func (s *GitService) CreateTag(repoDir, name, startPoint, message string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return gitops.CreateTag(ctx, repoDir, name, startPoint, message)
+}
+
+// DeleteTag removes a local tag.
+func (s *GitService) DeleteTag(repoDir, name string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return gitops.DeleteTag(ctx, repoDir, name)
+}
+
+// PushTag pushes one tag (name) or all tags (name == "--all") to origin.
+func (s *GitService) PushTag(repoDir, name string) (string, error) {
+	return gitops.PushTag(context.Background(), repoDir, name)
+}
+
+// CherryPick applies commit(s) onto the current branch (noCommit stages only).
+func (s *GitService) CherryPick(repoDir, hash string, noCommit bool) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	return gitops.CherryPick(ctx, repoDir, hash, noCommit)
+}
+
+// CherryPickAbort aborts an in-progress cherry-pick.
+func (s *GitService) CherryPickAbort(repoDir string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return gitops.CherryPickAbort(ctx, repoDir)
+}
+
+// Revert undoes a commit via an inverse commit (noCommit stages only).
+func (s *GitService) Revert(repoDir, hash string, noCommit bool) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	return gitops.Revert(ctx, repoDir, hash, noCommit)
+}
+
+// RevertAbort aborts an in-progress revert.
+func (s *GitService) RevertAbort(repoDir string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return gitops.RevertAbort(ctx, repoDir)
+}
+
+// ListFileHistory returns commits touching one file (--follow), newest first.
+func (s *GitService) ListFileHistory(repoDir, filePath string, limit int) ([]gitops.FileHistoryEntry, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return gitops.ListFileHistory(ctx, repoDir, filePath, limit)
+}
+
+// GetFileBlame returns per-line authorship for a file.
+func (s *GitService) GetFileBlame(repoDir, filePath string) ([]gitops.BlameLine, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	return gitops.GetFileBlame(ctx, repoDir, filePath)
+}
+
+// ListWorktrees returns linked worktrees of repoDir.
+func (s *GitService) ListWorktrees(repoDir string) ([]gitops.WorktreeInfo, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return gitops.ListWorktrees(ctx, repoDir)
+}
+
+// AddWorktree creates a linked worktree, optionally with a new branch.
+func (s *GitService) AddWorktree(repoDir, wtPath, newBranch, startPoint string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	return gitops.AddWorktree(ctx, repoDir, wtPath, newBranch, startPoint)
+}
+
+// RemoveWorktree removes a linked worktree (force deletes even with changes).
+func (s *GitService) RemoveWorktree(repoDir, wtPath string, force bool) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	return gitops.RemoveWorktree(ctx, repoDir, wtPath, force)
+}
+
+// LockWorktree protects a worktree from accidental removal.
+func (s *GitService) LockWorktree(repoDir, wtPath, reason string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return gitops.LockWorktree(ctx, repoDir, wtPath, reason)
+}
+
+// UnlockWorktree removes a worktree lock.
+func (s *GitService) UnlockWorktree(repoDir, wtPath string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return gitops.UnlockWorktree(ctx, repoDir, wtPath)
+}
+
+// ============================================================================
+// Auto-fetch: background periodic fetch with behind-count notification
+// ============================================================================
+
+// GitFetchStatus reports the result of the most recent auto-fetch cycle.
+type GitFetchStatus struct {
+	Running   bool     `json:"running"`
+	LastRun   string   `json:"lastRun,omitempty"`
+	ReposFetched int      `json:"reposFetched"`
+	BehindMap []string `json:"behind,omitempty"` // "repo (branch): behind N" entries
+	Err       string   `json:"error,omitempty"`
+}
+
+// StartAutoFetch launches a background goroutine that periodically fetches
+// all configured repos and reports behind counts. Safe to call repeatedly;
+// each call replaces the previous schedule (intervalSec <= 0 disables).
+func (s *GitService) StartAutoFetch(intervalSec int) error {
+	return s.startAutoFetch(intervalSec, nil)
+}
+
+// startAutoFetch allows tests to inject a fetch function.
+func (s *GitService) startAutoFetch(intervalSec int, fetchFn func(ctx context.Context, dir string) (string, error)) error {
+	if intervalSec <= 0 {
+		s.stopAutoFetch()
+		return nil
+	}
+	if intervalSec < 60 {
+		intervalSec = 60 // never hammer remotes more than once a minute
+	}
+
+	s.autoMu.Lock()
+	// Replace existing ticker
+	if s.autoStop != nil {
+		close(s.autoStop)
+		s.autoStop = nil
+	}
+	stop := make(chan struct{})
+	s.autoStop = stop
+	s.autoInterval = intervalSec
+	s.autoMu.Unlock()
+
+	go func() {
+		ticker := time.NewTicker(time.Duration(intervalSec) * time.Second)
+		defer ticker.Stop()
+		// First run after one interval, not immediately at app start (avoid
+		// competing with startup scans / offline laptops).
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				s.runAutoFetchCycle(fetchFn)
+			}
+		}
+	}()
+	return nil
+}
+
+func (s *GitService) stopAutoFetch() {
+	s.autoMu.Lock()
+	if s.autoStop != nil {
+		close(s.autoStop)
+		s.autoStop = nil
+	}
+	s.autoMu.Unlock()
+}
+
+func (s *GitService) runAutoFetchCycle(fetchFn func(ctx context.Context, dir string) (string, error)) {
+	if fetchFn == nil {
+		fetchFn = gitops.Fetch
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	// Collect all repo paths from the cached snapshot instead of a full rescan.
+	cached, ok := s.store.LoadCachedSnapshot()
+	var paths []string
+	if ok {
+		for _, r := range cached.AllRepos {
+			if r != nil && r.Path != "" {
+				paths = append(paths, r.Path)
+			}
+		}
+	}
+	if len(paths) == 0 {
+		return
+	}
+
+	behind := s.execFetchCycle(ctx, fetchFn, paths, nil)
+	fetched := 0
+	s.autoMu.Lock()
+	fetched = s.autoLastFetched
+	s.autoMu.Unlock()
+
+	status := GitFetchStatus{
+		Running:   true,
+		LastRun:   time.Now().Format("15:04:05"),
+		ReposFetched:  fetched,
+		BehindMap: behind,
+	}
+	s.autoMu.Lock()
+	s.autoStatus = status
+	s.autoMu.Unlock()
+
+	if len(behind) > 0 {
+		if a := application.Get(); a != nil {
+			a.Event.Emit("git:autofetch", status)
+		}
+	}
+}
+
+// execFetchCycle fetches every path and counts behind commits. listBehind is
+// injectable for tests; when nil the real git rev-list is used. Returns the
+// behind entries and stores the fetch success count in autoLastFetched.
+func (s *GitService) execFetchCycle(ctx context.Context, fetchFn func(ctx context.Context, dir string) (string, error), paths []string, listBehind func(ctx context.Context, dir string) (int, error)) []string {
+	fetched := 0
+	for _, p := range paths {
+		select {
+		case <-ctx.Done():
+			s.autoMu.Lock()
+			s.autoLastFetched = fetched
+			s.autoMu.Unlock()
+			return nil
+		default:
+		}
+		if _, err := fetchFn(ctx, p); err == nil {
+			fetched++
+		}
+	}
+	s.autoMu.Lock()
+	s.autoLastFetched = fetched
+	s.autoMu.Unlock()
+
+	if listBehind == nil {
+		listBehind = func(ctx context.Context, dir string) (int, error) {
+			out, err := gitops.RunGit(ctx, dir, "rev-list", "--count", "HEAD..@{upstream}")
+			if err != nil {
+				return 0, err
+			}
+			n := 0
+			for _, ch := range strings.TrimSpace(out) {
+				if ch >= '0' && ch <= '9' {
+					n = n*10 + int(ch-'0')
+				} else {
+					return 0, fmt.Errorf("unexpected rev-list output: %q", out)
+				}
+			}
+			return n, nil
+		}
+	}
+
+	var behind []string
+	for _, p := range paths {
+		n, err := listBehind(ctx, p)
+		if err != nil || n <= 0 {
+			continue
+		}
+		br, _ := gitops.RunGit(ctx, p, "symbolic-ref", "--short", "HEAD")
+		behind = append(behind, fmt.Sprintf("%s (%s): 落后 %d 个提交", filepath.Base(p), strings.TrimSpace(br), n))
+	}
+	return behind
+}
+
+// runAutoFetchCycleForTest drives the cycle with injected fetch + behind
+// functions and a fake path list, bypassing the store (used by unit tests).
+func (s *GitService) runAutoFetchCycleForTest(fetchFn func(ctx context.Context, dir string) (string, error), behindByPath map[string]int) {
+	paths := make([]string, 0, len(behindByPath)+1)
+	for p := range behindByPath {
+		paths = append(paths, p)
+	}
+	if len(paths) == 0 {
+		paths = []string{`D:\code\api`, `D:\code\web`}
+	}
+	behind := s.execFetchCycle(context.Background(), fetchFn, paths, func(_ context.Context, dir string) (int, error) {
+		return behindByPath[dir], nil
+	})
+
+	status := GitFetchStatus{
+		Running:   true,
+		LastRun:   time.Now().Format("15:04:05"),
+		ReposFetched:  func() int { s.autoMu.Lock(); defer s.autoMu.Unlock(); return s.autoLastFetched }(),
+		BehindMap: behind,
+	}
+	s.autoMu.Lock()
+	s.autoStatus = status
+	s.autoMu.Unlock()
+}
+
+// GetAutoFetchStatus returns the last auto-fetch cycle summary.
+func (s *GitService) GetAutoFetchStatus() GitFetchStatus {
+	s.autoMu.Lock()
+	defer s.autoMu.Unlock()
+	return s.autoStatus
 }
 
 // OpenInTerminal opens the native OS terminal at repoDir.

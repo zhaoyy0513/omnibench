@@ -46,6 +46,50 @@ export class BatchOpItem {
 }
 
 /**
+ * BlameLine is one line of `git blame` output for a file.
+ */
+export class BlameLine {
+    "hash": string;
+    "shortHash": string;
+    "author": string;
+    "relTime": string;
+    "lineNo": number;
+    "content": string;
+
+    /** Creates a new BlameLine instance. */
+    constructor($$source: Partial<BlameLine> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("shortHash" in $$source)) {
+            this["shortHash"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("relTime" in $$source)) {
+            this["relTime"] = "";
+        }
+        if (!("lineNo" in $$source)) {
+            this["lineNo"] = 0;
+        }
+        if (!("content" in $$source)) {
+            this["content"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BlameLine instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BlameLine {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new BlameLine($$parsedSource as Partial<BlameLine>);
+    }
+}
+
+/**
  * BranchInfo represents a local or remote Git branch.
  */
 export class BranchInfo {
@@ -332,6 +376,58 @@ export class DiffFile {
     static createFrom($$source: any = {}): DiffFile {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new DiffFile($$parsedSource as Partial<DiffFile>);
+    }
+}
+
+/**
+ * FileHistoryEntry is one commit that touched a specific file.
+ */
+export class FileHistoryEntry {
+    "hash": string;
+    "shortHash": string;
+    "author": string;
+    "relTime": string;
+    "isoTime": string;
+    "subject": string;
+
+    /**
+     * "A" added, "M" modified, "D" deleted in that commit
+     */
+    "status": string;
+
+    /** Creates a new FileHistoryEntry instance. */
+    constructor($$source: Partial<FileHistoryEntry> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("shortHash" in $$source)) {
+            this["shortHash"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("relTime" in $$source)) {
+            this["relTime"] = "";
+        }
+        if (!("isoTime" in $$source)) {
+            this["isoTime"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileHistoryEntry instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileHistoryEntry {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FileHistoryEntry($$parsedSource as Partial<FileHistoryEntry>);
     }
 }
 
@@ -827,6 +923,42 @@ export class SubmoduleInfo {
 }
 
 /**
+ * TagInfo describes one Git tag with its target commit.
+ */
+export class TagInfo {
+    "name": string;
+    "commit": string;
+    "subject": string;
+    "isAnnotated": boolean;
+
+    /** Creates a new TagInfo instance. */
+    constructor($$source: Partial<TagInfo> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("commit" in $$source)) {
+            this["commit"] = "";
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("isAnnotated" in $$source)) {
+            this["isAnnotated"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TagInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TagInfo {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TagInfo($$parsedSource as Partial<TagInfo>);
+    }
+}
+
+/**
  * WorkingFile represents a staged or unstaged file in the working tree.
  */
 export class WorkingFile {
@@ -990,6 +1122,52 @@ export class WorkspaceSnapshot {
             $$parsedSource["allRepos"] = $$createField6_0($$parsedSource["allRepos"]);
         }
         return new WorkspaceSnapshot($$parsedSource as Partial<WorkspaceSnapshot>);
+    }
+}
+
+/**
+ * WorktreeInfo describes one linked worktree of a repository.
+ */
+export class WorktreeInfo {
+    "path": string;
+    "head": string;
+
+    /**
+     * empty when detached or bare
+     */
+    "branch"?: string;
+    "isBare": boolean;
+    "isMain": boolean;
+    "isLocked": boolean;
+    "reason"?: string;
+
+    /** Creates a new WorktreeInfo instance. */
+    constructor($$source: Partial<WorktreeInfo> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("head" in $$source)) {
+            this["head"] = "";
+        }
+        if (!("isBare" in $$source)) {
+            this["isBare"] = false;
+        }
+        if (!("isMain" in $$source)) {
+            this["isMain"] = false;
+        }
+        if (!("isLocked" in $$source)) {
+            this["isLocked"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WorktreeInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WorktreeInfo {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new WorktreeInfo($$parsedSource as Partial<WorktreeInfo>);
     }
 }
 

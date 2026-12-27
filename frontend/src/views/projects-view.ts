@@ -14,6 +14,7 @@ import {
     openMultiProjectBuild,
     openProjectBuild,
 } from "../ui/workbench";
+import { openComposeModal } from "../ui/compose";
 import {
     clearFieldInvalidHighlights,
     hideFunPreBuildAlert,
@@ -102,6 +103,7 @@ const SVG_TERM = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const SVG_SYNC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`;
 const SVG_CHECK = `<svg class="target-chip-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 const SVG_PLAY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+const SVG_COMPOSE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>`;
 
 export function renderProjects() {
     const grid = byId("project-cards");
@@ -162,6 +164,16 @@ export function renderProjects() {
         const headActions = document.createElement("div");
         headActions.className = "project-head-actions";
 
+        const composeBtn = document.createElement("button");
+        composeBtn.type = "button";
+        composeBtn.className = "icon-btn icon-btn-sm";
+        composeBtn.title = "Compose 编排：在该项目目录执行 docker compose 生命周期命令";
+        composeBtn.innerHTML = SVG_COMPOSE;
+        composeBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openComposeModal(p.path, p.name);
+        });
+
         const editBtn = document.createElement("button");
         editBtn.type = "button";
         editBtn.className = "icon-btn icon-btn-sm";
@@ -190,7 +202,7 @@ export function renderProjects() {
             );
         });
 
-        headActions.append(editBtn, delBtn);
+        headActions.append(composeBtn, editBtn, delBtn);
         head.append(headLeft, headActions);
 
         // 2. Structured Metadata Inset Box (Path + Pre-build Hook + Bind/Auto-replace)

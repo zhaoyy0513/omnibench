@@ -76,6 +76,13 @@ export class Data {
     "previousBackgroundImage"?: string;
 
     /**
+     * ModuleWallpapers stores per-module wallpaper overrides (module id →
+     * image data URL). Modules without an entry follow BackgroundImage —
+     * the launcher wallpaper. Launcher itself never has an override.
+     */
+    "moduleWallpapers"?: { [_ in string]?: string };
+
+    /**
      * 5..100, default 85
      */
     "backgroundOpacity"?: number;
@@ -213,6 +220,11 @@ export class Data {
      */
     "translateAiEnabled"?: boolean;
 
+    /**
+     * Terminology table applied to AI translations
+     */
+    "translateGlossary"?: TranslateGlossaryEntry[];
+
     /** Creates a new Data instance. */
     constructor($$source: Partial<Data> = {}) {
 
@@ -224,13 +236,52 @@ export class Data {
      */
     static createFrom($$source: any = {}): Data {
         const $$createField12_0 = $$createType0;
+        const $$createField15_0 = $$createType1;
+        const $$createField43_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("pinnedTargets" in $$parsedSource) {
             $$parsedSource["pinnedTargets"] = $$createField12_0($$parsedSource["pinnedTargets"]);
+        }
+        if ("moduleWallpapers" in $$parsedSource) {
+            $$parsedSource["moduleWallpapers"] = $$createField15_0($$parsedSource["moduleWallpapers"]);
+        }
+        if ("translateGlossary" in $$parsedSource) {
+            $$parsedSource["translateGlossary"] = $$createField43_0($$parsedSource["translateGlossary"]);
         }
         return new Data($$parsedSource as Partial<Data>);
     }
 }
 
+/**
+ * TranslateGlossaryEntry pins one source term to a fixed translation.
+ */
+export class TranslateGlossaryEntry {
+    "term": string;
+    "translation": string;
+
+    /** Creates a new TranslateGlossaryEntry instance. */
+    constructor($$source: Partial<TranslateGlossaryEntry> = {}) {
+        if (!("term" in $$source)) {
+            this["term"] = "";
+        }
+        if (!("translation" in $$source)) {
+            this["translation"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TranslateGlossaryEntry instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TranslateGlossaryEntry {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TranslateGlossaryEntry($$parsedSource as Partial<TranslateGlossaryEntry>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = $Create.Map($Create.Any, $Create.Any);
+const $$createType2 = TranslateGlossaryEntry.createFrom;
+const $$createType3 = $Create.Array($$createType2);

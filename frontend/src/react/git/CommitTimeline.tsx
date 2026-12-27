@@ -25,12 +25,20 @@ export interface CommitTimelineProps {
     repoPath: string;
     refreshTick: number;
     onRepoChanged: () => void;
+    onOpenFileTrail?: (filePath: string) => void;
+    /** Jump straight into a specific commit's detail drawer (from 文件追溯). */
+    focusHash?: string | null;
+    /** Notifies the parent to clear focusHash after it has been applied. */
+    onCommitFocused?: () => void;
 }
 
 export function CommitTimeline({
     repoPath,
     refreshTick,
     onRepoChanged,
+    onOpenFileTrail,
+    focusHash,
+    onCommitFocused,
 }: CommitTimelineProps) {
     const [allBranches, setAllBranches] = React.useState(false);
     const [query, setQuery] = React.useState("");
@@ -46,6 +54,15 @@ export function CommitTimeline({
         setCommits([]);
         setHasMore(false);
     }, [repoPath]);
+
+    // Auto-open the detail drawer when jumping here from 文件追溯 (works even if
+    // the commit is not yet in the loaded list — the drawer fetches by hash).
+    React.useEffect(() => {
+        if (focusHash) {
+            setSelectedHash(focusHash);
+            onCommitFocused?.();
+        }
+    }, [focusHash, onCommitFocused]);
 
     const loadPage = React.useCallback(
         async (skip: number, append: boolean) => {
@@ -256,6 +273,8 @@ export function CommitTimeline({
                 commitHash={selectedHash}
                 onClose={() => setSelectedHash(null)}
                 onBranchCreated={onRepoChanged}
+                onOpsChanged={onRepoChanged}
+                onOpenFileTrail={onOpenFileTrail}
             />
         </div>
     );

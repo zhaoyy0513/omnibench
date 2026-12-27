@@ -33,7 +33,7 @@ export function HideLauncherToTray(remember: boolean): $CancellablePromise<void>
 
 /**
  * OpenTool opens an independent OS window for tool ("deploy" | "markdown" |
- * "translator"), or unminimizes and focuses it if already open.
+ * "translator" | "git" | "toolbox"), or unminimizes and focuses it if already open.
  */
 export function OpenTool(tool: string): $CancellablePromise<void> {
     return $Call.ByID(401960790, tool);
