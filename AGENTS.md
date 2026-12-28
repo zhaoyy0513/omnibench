@@ -29,19 +29,25 @@ The single source of truth for application version is `internal/version/version.
 
 ## 2. New Module Checklist (MANDATORY)
 
-新增工具模块（新的 `?tool=` 独立窗口）时，新模块**必须**具备以下三项，缺一不可：
+新增工具模块（新的 `?tool=` 独立窗口）时，新模块**必须**在**右上角**统一集成以下 5 项通用工具栏（缺一不可）：
 
-1. **换壁纸按钮**：调用与现有模块一致的「🎲 随机换壁纸」流程（`openRandomWallpaperModal`），支持按模块独立设置壁纸；
-2. **欣赏壁纸按钮**：眼睛👁图标 + `togglePeekWallpaper`（隐藏面板欣赏壁纸，ESC 恢复），放在换壁纸按钮右侧；
-3. **设置入口**：至少一个「偏好设置」或「AI 设置」按钮，可打开全局设置弹窗（`openSettingsAt` / `openAISettingsPane`）。
+1. **回到工作台**：`LayoutGrid` 图标 + `focusLauncherHub()`（调用 `WindowService.FocusLauncher()` 返回主启动台）；
+2. **中 / EN 切换**：`toggleQuickLanguage()`（切换中/英文并持久化到全局设置）；
+3. **换壁纸**：`Dice5` 图标 + `openRandomWallpaperModal()`（支持按模块独立设置或同步到多模块）；
+4. **赏图**：`Eye` 图标（`.peek-wallpaper-btn`）+ `togglePeekWallpaper()`（有壁纸时自动显示，隐藏面板欣赏壁纸，ESC 恢复）；
+5. **设置入口**：`Settings` 图标 +「偏好设置」或「AI 设置」，打开全局设置弹窗（`openSettingsAt` / `openAISettingsPane`）。
 
-### 壁纸作用域规则（启动台壁纸机制）
+### 标准接入方式
+- **HTML 视图模块**（Deploy / Markdown / Dev Toolbox）：在右上角放入 `.omni-util-group` 容器，按钮标注 `data-omni-action="launcher|lang|wallpaper|peek|settings|ai-settings"`，由 `settings-modal.ts` 统一事件委托处理；
+- **React 独立模块**（Git 总控台 / 翻译器等）：直接复用 `<ModuleUtilBar />`（`frontend/src/components/ui/ModuleUtilBar.tsx`）。
+
+### 壁纸作用域规则（启动台壁纸 + 多模块同步机制）
 
 - **启动台壁纸**（Launcher Wallpaper）：应用刚打开时主启动台（launcher）显示的那张壁纸，存储于 `settings.BackgroundImage`，是所有模块的**默认壁纸**。
 - **模块独立壁纸**：任何非启动台模块可通过 `SettingsService.SetModuleWallpaper(module, dataURL)` 设置只属于自己的壁纸（存储于 `settings.ModuleWallpapers[module]`）；未设置的模块自动跟随启动台壁纸。
-- **换壁纸时的同步选项**：在非启动台模块打开随机壁纸预览弹窗时，必须展示「📌 同步为启动台壁纸」勾选框——勾选则同时写入启动台壁纸，不勾选则仅影响当前模块，互不影响。
-- **恢复跟随**：模块壁纸弹窗必须提供「↺ 跟随启动台」按钮（清除该模块的独立壁纸覆盖）。
-- 模块列表以 `settings.ValidWallpaperModules` 为准（launcher / deploy / markdown / translator / git / toolbox），新增模块时需同步追加。
+- **换壁纸时的「同步到」多选下拉框**：随机壁纸预览弹窗必须展示可扩展的「同步到」多选下拉框（选项动态来源于 `MODULE_WALLPAPER_NAMES` / `settings.ValidWallpaperModules`，排除当前模块，支持一键「全选 / 清空」），可同时同步到启动台和/或任意其他模块。
+- **恢复跟随**：非启动台模块的壁纸弹窗必须提供「↺ 跟随启动台」按钮（清除该模块的独立壁纸覆盖）。
+- 模块列表以 `settings.ValidWallpaperModules` 为准（launcher / deploy / markdown / translator / git / toolbox），新增模块时需同步追加后端 `ValidWallpaperModules` 与前端 `MODULE_WALLPAPER_NAMES`。
 
 ## 3. Build & Verification Checklist
 - TypeScript check: `.\frontend\node_modules\.bin\tsc.cmd -p frontend\tsconfig.json --noEmit`

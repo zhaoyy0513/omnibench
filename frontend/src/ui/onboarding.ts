@@ -555,12 +555,12 @@ function buildSteps(tourId: OnboardingTourId): DriveStep[] {
                     },
                 },
                 {
-                    element: "#btn-open-settings",
+                    element: "#btn-topbar-settings",
                     popover: {
                         title: "6. 偏好设置与引导中心",
                         description:
-                            "这里可以设置轮询频率、SSH 连接超时、Maven/Node/Python 缓存路径，也可以在「新手引导」里随时重温任意功能指引。",
-                        side: "right",
+                            "右上角通用工具栏集成「回到工作台 / 中英切换 / 换壁纸 / 赏图 / 偏好设置」：可设置轮询频率、SSH 连接超时、缓存路径，或在「新手引导」里随时重温任意指引。",
+                        side: "bottom",
                         align: "end",
                     },
                 },

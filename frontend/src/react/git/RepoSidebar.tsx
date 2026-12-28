@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import type { RepoNode, RepoSource, WorkspaceSnapshot } from "../../../bindings/omnibench/internal/gitops/models";
 import { RepoKindBadge } from "./RepoKindBadge";
-import { Button } from "../../components/ui/Button";
 
 export interface GitHistoryItem {
     path: string;
@@ -82,8 +81,13 @@ export function RepoSidebar({
 }: RepoSidebarProps) {
     const [query, setQuery] = React.useState("");
     const [sideTab, setSideTab] = React.useState<"repos" | "history">("repos");
-    const [collapsed, setCollapsed] = React.useState<Record<string, boolean>>({});
-    const [ctxMenu, setCtxMenu] = React.useState<{ x: number; y: number; repo: RepoNode } | null>(null);
+    const [expanded, setExpanded] = React.useState<Record<string, boolean>>({});
+    const [ctxMenu, setCtxMenu] = React.useState<{
+        x: number;
+        y: number;
+        repo: RepoNode;
+        source?: RepoSource;
+    } | null>(null);
 
     React.useEffect(() => {
         if (!ctxMenu) return;
@@ -96,9 +100,9 @@ export function RepoSidebar({
         };
     }, [ctxMenu]);
 
-    const toggleCollapse = (id: string, e: React.MouseEvent) => {
+    const toggleExpand = (id: string, e: React.MouseEvent) => {
         e.stopPropagation();
-        setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
+        setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
     };
 
     const q = query.trim().toLowerCase();
@@ -119,17 +123,22 @@ export function RepoSidebar({
         [q],
     );
 
-    const renderRepoRow = (node: RepoNode, depth = 0, keyPrefix = "tree") => {
+    const renderRepoRow = (
+        node: RepoNode,
+        depth = 0,
+        keyPrefix = "tree",
+        removeSource?: RepoSource,
+    ) => {
         if (!matchesTree(node)) return null;
         const kids = (node.children || []).filter((c): c is RepoNode => Boolean(c));
         const hasKids = kids.length > 0;
-        const isCollapsed = Boolean(collapsed[node.id]) && !q;
+        const isExpanded = Boolean(expanded[node.id]) || Boolean(q);
         const isActive = selectedRepoPath === node.path;
 
         return (
             <React.Fragment key={`${keyPrefix}-${node.id}`}>
                 <div
-                    className={`git-repo-row${isActive ? " active" : ""}`}
+                    className={`group git-repo-row${isActive ? " active" : ""}`}
                     style={{ paddingLeft: `${8 + depth * 14}px` }}
                     onClick={() => onSelectRepo(node)}
                     onContextMenu={(e) => {
@@ -137,8 +146,9 @@ export function RepoSidebar({
                         e.stopPropagation();
                         setCtxMenu({
                             x: Math.min(e.clientX, window.innerWidth - 200),
-                            y: Math.min(e.clientY, window.innerHeight - 210),
+                            y: Math.min(e.clientY, window.innerHeight - 230),
                             repo: node,
+                            source: removeSource,
                         });
                     }}
                     title={`${node.path}\n右键可置顶、打开终端或资源管理器`}
@@ -146,10 +156,11 @@ export function RepoSidebar({
                     {hasKids ? (
                         <button
                             type="button"
-                            onClick={(e) => toggleCollapse(node.id, e)}
+                            onClick={(e) => toggleExpand(node.id, e)}
+                            aria-label={isExpanded ? "折叠子模块" : "展开子模块"}
                             className="w-4 h-4 flex items-center justify-center text-[var(--text-faint)] hover:text-[var(--text)] shrink-0 cursor-pointer"
                         >
-                            {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                            {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                         </button>
                     ) : (
                         <span className="w-4 h-4 flex items-center justify-center text-[var(--text-faint)] shrink-0">
@@ -206,8 +217,22 @@ export function RepoSidebar({
                             )}
                         </div>
                     </div>
+
+                    {removeSource && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onRemoveSource(removeSource);
+                            }}
+                            title="从总控台移除此项目（不会删除磁盘文件）"
+                            className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-[var(--text-faint)] hover:text-red-400 hover:bg-[var(--bg-hover)] cursor-pointer transition-opacity shrink-0"
+                        >
+                            <Trash2 className="w-3 h-3" />
+                        </button>
+                    )}
                 </div>
-                {hasKids && !isCollapsed && kids.map((child) => renderRepoRow(child, depth + 1, keyPrefix))}
+                {hasKids && isExpanded && kids.map((child) => renderRepoRow(child, depth + 1, keyPrefix))}
             </React.Fragment>
         );
     };
@@ -215,6 +240,11 @@ export function RepoSidebar({
     const pinnedList = (snapshot?.pinned || []).filter((n): n is RepoNode => Boolean(n));
     const roots = (snapshot?.roots || []).filter((n): n is RepoNode => Boolean(n));
     const sources = snapshot?.sources || [];
+    const totalRepoCount = snapshot?.allRepos?.length || 0;
+    const countTooltip =
+        totalRepoCount > roots.length
+            ? `${roots.length} 个顶级项目，共 ${totalRepoCount} 个仓库（含子模块）`
+            : `共 ${roots.length} 个项目`;
 
     // Group roots by sourceId so users can manage/remove sources cleanly
     const rootsBySource = React.useMemo(() => {
@@ -230,108 +260,100 @@ export function RepoSidebar({
     return (
         <aside className="git-sidebar" data-tour="git-sidebar">
             <div className="git-sidebar-head">
-                <div className="git-sidebar-actions" data-tour="git-sidebar-actions" role="group" aria-label="仓库操作">
-                    <Button
-                        variant="primary"
-                        size="xs"
+                <div className="git-sidebar-toolbar" data-tour="git-sidebar-actions" role="group" aria-label="仓库操作">
+                    <button
+                        type="button"
+                        className="git-tool-btn git-tool-btn-primary"
                         disabled={loading}
                         onClick={onCloneRepo}
                         title="从远程 Git URL（HTTPS / SSH）克隆仓库到本地并管理"
                     >
-                        <DownloadCloud className="w-3.5 h-3.5" />
+                        <DownloadCloud className="w-3.5 h-3.5 shrink-0" />
                         <span>克隆</span>
-                    </Button>
-                    <Button
-                        variant="secondary"
-                        size="xs"
+                    </button>
+                    <button
+                        type="button"
+                        className="git-tool-btn"
                         disabled={loading}
                         onClick={onAddWorkspace}
                         title="扫描目录中的 Git 仓库与 Worktree"
                     >
                         {loading ? (
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
                         ) : (
-                            <FolderPlus className="w-3.5 h-3.5" />
+                            <FolderPlus className="w-3.5 h-3.5 shrink-0" />
                         )}
                         <span>{loading ? "扫描中…" : "扫描目录"}</span>
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="xs"
+                    </button>
+                    <button
+                        type="button"
+                        className="git-tool-icon-btn"
                         disabled={loading}
                         onClick={onAddSingleRepo}
+                        aria-label="添加单仓"
                         title="添加本地单个项目文件夹"
                     >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>单仓</span>
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="xs"
+                    </button>
+                    <button
+                        type="button"
+                        className="git-tool-icon-btn"
                         disabled={loading}
                         onClick={onImportFromDeploy}
                         aria-label="从 Deploy 导入仓库"
                         title="从 Deploy 流水线一键导入已有项目目录"
                     >
                         <Upload className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="xs"
+                    </button>
+                    <button
+                        type="button"
+                        className="git-tool-icon-btn"
                         onClick={onRefresh}
                         disabled={loading}
                         title="手动全量重新扫描所有仓库的最新 Git 状态"
                         aria-label="刷新所有仓库"
                     >
                         <RefreshCw className={`w-3.5 h-3.5${loading ? " animate-spin" : ""}`} />
-                    </Button>
+                    </button>
                 </div>
 
-                <div className="relative flex items-center">
-                    <Search className="w-3.5 h-3.5 text-[var(--text-faint)] absolute left-2.5 pointer-events-none" />
+                <div className="git-search-wrap">
+                    <Search className="w-3.5 h-3.5 git-search-icon" />
                     <input
                         type="search"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="筛选仓库、分支或分组…"
-                        className="w-full pl-8 pr-2.5 py-1.5 text-[12px] rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)] text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                        className="git-search-input"
                     />
                 </div>
 
                 <button
                     type="button"
                     onClick={onSelectOverview}
-                    className={`git-repo-row${selectedRepoPath === null ? " active" : ""}`}
+                    title={countTooltip}
+                    className={`git-overview-btn${selectedRepoPath === null ? " active" : ""}`}
                 >
-                    <LayoutGrid className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                    <span className="text-[12.5px] font-bold text-[var(--text)]">多仓总览看板</span>
-                    <span className="ml-auto text-[11px] font-mono text-[var(--text-faint)]">
-                        {snapshot?.allRepos?.length || 0}
-                    </span>
+                    <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">多仓总览看板</span>
+                    <span className="git-overview-count">{roots.length}</span>
                 </button>
 
                 {/* Repos Tree / Visit History Switcher */}
-                <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg-surface-2)] border border-[var(--border)]" data-tour="git-sidebar-tabs">
+                <div className="git-side-seg" data-tour="git-sidebar-tabs">
                     <button
                         type="button"
                         onClick={() => setSideTab("repos")}
-                        className={`flex items-center justify-center gap-1 py-1 rounded-md text-[11.5px] font-bold transition-colors cursor-pointer ${
-                            sideTab === "repos"
-                                ? "bg-[var(--bg-elevated)] text-[var(--accent)] shadow-xs"
-                                : "text-[var(--text-muted)] hover:text-[var(--text)]"
-                        }`}
+                        title={countTooltip}
+                        className={`git-side-seg-btn${sideTab === "repos" ? " active" : ""}`}
                     >
                         <FolderGit2 className="w-3 h-3" />
-                        <span>仓库 ({snapshot?.allRepos?.length || 0})</span>
+                        <span>项目 ({roots.length})</span>
                     </button>
                     <button
                         type="button"
                         onClick={() => setSideTab("history")}
-                        className={`flex items-center justify-center gap-1 py-1 rounded-md text-[11.5px] font-bold transition-colors cursor-pointer ${
-                            sideTab === "history"
-                                ? "bg-[var(--bg-elevated)] text-[var(--accent)] shadow-xs"
-                                : "text-[var(--text-muted)] hover:text-[var(--text)]"
-                        }`}
+                        className={`git-side-seg-btn${sideTab === "history" ? " active" : ""}`}
                     >
                         <Clock className="w-3 h-3" />
                         <span>历史 ({history.length})</span>
@@ -430,15 +452,24 @@ export function RepoSidebar({
                         ) : (
                             sources.map((src) => {
                                 const list = rootsBySource.get(src.id) || [];
+                                const isSingleSameName =
+                                    list.length === 1 && list[0].name.toLowerCase() === src.name.toLowerCase();
+                                if (isSingleSameName) {
+                                    return (
+                                        <div key={src.id} className="flex flex-col gap-0.5">
+                                            {renderRepoRow(list[0], 0, src.id, src)}
+                                        </div>
+                                    );
+                                }
                                 return (
                                     <div key={src.id}>
                                         <div className="git-tree-section-head group">
                                             <span className="truncate" title={src.path}>
-                                                📁 {src.name}
+                                                {src.name}
                                                 {src.group ? ` · ${src.group}` : ""}
                                             </span>
                                             <div className="flex items-center gap-1 shrink-0">
-                                                <span>{list.length}</span>
+                                                <span className="tabular-nums">{list.length}</span>
                                                 <button
                                                     type="button"
                                                     onClick={() => onRemoveSource(src)}
@@ -539,6 +570,19 @@ export function RepoSidebar({
                         <Copy className="w-3.5 h-3.5" />
                         <span>复制本地路径</span>
                     </button>
+                    {ctxMenu.source && (
+                        <button
+                            type="button"
+                            className="md-ctx-item text-red-400"
+                            onClick={() => {
+                                onRemoveSource(ctxMenu.source!);
+                                setCtxMenu(null);
+                            }}
+                        >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>从总控台移除</span>
+                        </button>
+                    )}
                 </div>
             )}
         </aside>

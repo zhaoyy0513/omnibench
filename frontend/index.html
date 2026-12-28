@@ -104,23 +104,6 @@
             </div>
             <ul id="quick-target-list" class="quick-target-list"></ul>
         </div>
-
-        <!-- Permanently Visible Bottom Settings & Theme/Lang Quick Footer -->
-        <div class="sidebar-footer">
-            <button id="btn-open-settings" class="sidebar-settings-btn" type="button" title="打开偏好设置（语言 / 壁纸 / 连接超时 / 终端）">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                <span class="sidebar-settings-label" data-i18n="settings.btn">偏好设置</span>
-            </button>
-            <div class="sidebar-quick-toggles">
-                <button id="btn-open-launcher" class="btn btn-ghost btn-xs" type="button" title="回到 OmniBench 主工具台">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-                    <span>工具台</span>
-                </button>
-                <button id="btn-quick-lang" class="btn btn-ghost btn-xs" type="button" title="快速切换中/英文">
-                    <span>中 / EN</span>
-                </button>
-            </div>
-        </div>
     </aside>
 
     <!-- ==================== RIGHT WORKSPACE + DOCKABLE WORKBENCH ==================== -->
@@ -147,16 +130,22 @@
                 </div>
                 <div class="context-bar-right">
                     <span id="context-host-hint" class="status-meta">Local Docker Engine</span>
-                    <button id="btn-random-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机换壁纸">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/></svg>
-                    </button>
-                    <button id="btn-peek-wallpaper" class="btn btn-ghost btn-xs peek-wallpaper-btn" type="button" title="隐藏面板欣赏壁纸（再次点击恢复）">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-                    </button>
-                    <button id="btn-topbar-settings" class="btn btn-ghost btn-xs" type="button" title="偏好设置（AI / 主题 / 壁纸 / 新手引导）">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                        <span>偏好设置</span>
-                    </button>
+                    <div class="omni-util-group" role="toolbar" aria-label="通用工具栏">
+                        <button class="omni-util-btn" data-omni-action="launcher" type="button" title="回到 OmniBench 主工具台" aria-label="回到工作台">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                        </button>
+                        <button class="omni-util-btn omni-util-lang" data-omni-action="lang" type="button" title="快速切换中 / 英文">中/EN</button>
+                        <button id="btn-random-wallpaper" class="omni-util-btn" data-omni-action="wallpaper" type="button" title="随机换壁纸" aria-label="随机换壁纸">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/></svg>
+                        </button>
+                        <button id="btn-peek-wallpaper" class="omni-util-btn peek-wallpaper-btn" data-omni-action="peek" type="button" title="隐藏面板欣赏壁纸（ESC 恢复）" aria-label="赏图">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                        <button id="btn-topbar-settings" class="omni-util-btn omni-util-settings" data-omni-action="settings" type="button" title="偏好设置（AI / 主题 / 壁纸 / 新手引导）">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                            <span>偏好设置</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Searchable Server Switcher Floating Popover -->
@@ -431,13 +420,22 @@
                         </div>
                         <div class="md-toolbar-right">
                             <span id="md-stats-pill" class="md-stats-pill">0 字 · 0 行</span>
-                            <button id="md-btn-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机换壁纸">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/></svg>
-                            </button>
-                            <button id="md-btn-settings" class="btn btn-ghost btn-xs" type="button" title="偏好设置（AI / 主题 / 壁纸 / 新手引导）">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                                <span>偏好设置</span>
-                            </button>
+                            <div class="omni-util-group" role="toolbar" aria-label="通用工具栏">
+                                <button class="omni-util-btn" data-omni-action="launcher" type="button" title="回到 OmniBench 主工具台" aria-label="回到工作台">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                                </button>
+                                <button class="omni-util-btn omni-util-lang" data-omni-action="lang" type="button" title="快速切换中 / 英文">中/EN</button>
+                                <button id="md-btn-wallpaper" class="omni-util-btn" data-omni-action="wallpaper" type="button" title="随机换壁纸" aria-label="随机换壁纸">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/></svg>
+                                </button>
+                                <button class="omni-util-btn peek-wallpaper-btn" data-omni-action="peek" type="button" title="隐藏面板欣赏壁纸（ESC 恢复）" aria-label="赏图">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                                </button>
+                                <button id="md-btn-settings" class="omni-util-btn omni-util-settings" data-omni-action="settings" type="button" title="偏好设置（AI / 主题 / 壁纸 / 新手引导）">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                    <span>偏好设置</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                     <div class="md-toolbar-actions">
@@ -731,16 +729,22 @@
                         <span class="view-subtitle">端口查杀 · JSON · Base64 · 时间戳 · 进制转换</span>
                     </div>
                     <div class="view-header-actions">
-                        <button id="tb-btn-wallpaper" class="btn btn-ghost btn-xs" type="button" title="随机换壁纸">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/></svg>
-                        </button>
-                        <button id="tb-btn-peek-wallpaper" class="btn btn-ghost btn-xs peek-wallpaper-btn" type="button" title="隐藏面板欣赏壁纸（再次点击恢复）">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-                        </button>
-                        <button id="tb-btn-ai-settings" class="btn btn-ghost btn-xs" type="button" title="AI 设置（模型 / API Key / JSON 智能修复）">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275z"/></svg>
-                            <span>AI 设置</span>
-                        </button>
+                        <div class="omni-util-group" role="toolbar" aria-label="通用工具栏">
+                            <button class="omni-util-btn" data-omni-action="launcher" type="button" title="回到 OmniBench 主工具台" aria-label="回到工作台">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                            </button>
+                            <button class="omni-util-btn omni-util-lang" data-omni-action="lang" type="button" title="快速切换中 / 英文">中/EN</button>
+                            <button id="tb-btn-wallpaper" class="omni-util-btn" data-omni-action="wallpaper" type="button" title="随机换壁纸" aria-label="随机换壁纸">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 8h.01"/><path d="M16 8h.01"/><path d="M12 12h.01"/><path d="M8 16h.01"/><path d="M16 16h.01"/></svg>
+                            </button>
+                            <button id="tb-btn-peek-wallpaper" class="omni-util-btn peek-wallpaper-btn" data-omni-action="peek" type="button" title="隐藏面板欣赏壁纸（ESC 恢复）" aria-label="赏图">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                            <button id="tb-btn-ai-settings" class="omni-util-btn omni-util-settings" data-omni-action="ai-settings" type="button" title="AI 设置（模型 / API Key / JSON 智能修复）">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275z"/></svg>
+                                <span>AI 设置</span>
+                            </button>
+                        </div>
                     </div>
                 </header>
 
@@ -778,10 +782,17 @@
                                 <button id="btn-tb-port-find" class="btn btn-primary btn-xs" type="button">查找占用</button>
                             </div>
                             <div id="tb-port-error" class="error-banner hidden"></div>
+                            <div id="tb-port-progress" class="tb-port-loading hidden" role="status" aria-live="polite">
+                                <div class="tb-port-loading-row">
+                                    <span class="tb-port-spinner" aria-hidden="true"></span>
+                                    <span>正在扫描本机端口与进程信息…</span>
+                                </div>
+                                <div class="tb-port-bar-track"><div class="tb-port-bar-fill"></div></div>
+                            </div>
                             <div class="table-scroll" style="max-height:340px;">
                                 <table class="data-table" id="tb-port-table">
                                     <thead>
-                                    <tr><th>协议</th><th>本地地址</th><th>状态</th><th>PID</th><th>进程</th><th>内存</th><th></th></tr>
+                                    <tr><th>协议</th><th>本地地址</th><th>状态</th><th>PID</th><th>进程</th><th>内存 (M)</th><th></th></tr>
                                     </thead>
                                     <tbody id="tb-port-rows"></tbody>
                                 </table>
@@ -905,7 +916,8 @@
                     <button id="wb-btn-maximize" class="wb-btn" type="button" title="占满右侧工作区全屏显示（不影响左侧导航栏）">⤢ 全屏</button>
                     <button id="wb-btn-dock" class="wb-btn" type="button" title="切换底部停靠 / 右侧分屏">◨ 分屏</button>
                     <button id="wb-btn-minimize" class="wb-btn" type="button" title="收起工作台">⌄ 收起</button>
-                    <button id="wb-btn-close-all" class="wb-btn" type="button" title="关闭全部工作台标签">关闭全部</button>
+                    <button id="wb-btn-close-current" class="wb-btn" type="button" title="关闭当前选中的工作台标签">关闭当前</button>
+                    <button id="wb-btn-close-all" class="wb-btn hidden" type="button" title="关闭全部工作台标签">关闭全部</button>
                 </div>
             </div>
 
@@ -1955,12 +1967,25 @@
             </div>
             <div id="wp-preview-error" class="error-banner hidden" style="margin:10px 0 0;"></div>
             <div class="wp-preview-bar">
-                <div class="wp-preview-meta" style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
+                <div class="wp-preview-meta" style="display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0;flex:1;">
                     <span id="wp-scope-hint" class="status-meta" style="font-weight:600;">正在更换「启动台壁纸」</span>
-                    <label class="checkbox-row hidden" id="wp-sync-launcher-row" style="margin:0;font-weight:500;" title="勾选后这张壁纸同时成为启动台壁纸，所有跟随启动台的模块都会更新">
-                        <input id="wp-sync-launcher" type="checkbox"/>
-                        <span>📌 同步为启动台壁纸</span>
-                    </label>
+                    <div class="wp-sync-wrap">
+                        <span class="wp-sync-label">同步到</span>
+                        <button id="wp-sync-trigger" class="wp-sync-trigger" type="button" title="勾选后可同时将此壁纸同步到其他模块">
+                            <span id="wp-sync-trigger-label">仅当前模块</span>
+                            <span class="wp-sync-caret">▾</span>
+                        </button>
+                        <div id="wp-sync-popover" class="wp-sync-popover hidden">
+                            <div class="wp-sync-pop-head">
+                                <span>同时同步此壁纸到</span>
+                                <div class="wp-sync-pop-ops">
+                                    <button id="wp-sync-all" type="button">全选</button>
+                                    <button id="wp-sync-clear" type="button">清空</button>
+                                </div>
+                            </div>
+                            <div id="wp-sync-list" class="wp-sync-grid"></div>
+                        </div>
+                    </div>
                     <label class="checkbox-row" style="margin:0;font-weight:500;">
                         <input id="wp-live-preview" type="checkbox" checked/>
                         <span>实时上屏试看（关闭弹窗自动恢复原图）</span>

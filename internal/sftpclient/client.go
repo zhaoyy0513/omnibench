@@ -227,6 +227,9 @@ func (c *Client) Download(ctx context.Context, targetID, remotePath, localPath s
 		buf := make([]byte, 256*1024)
 		var total int64
 		for {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			n, rerr := src.Read(buf)
 			if n > 0 {
 				if _, werr := dst.Write(buf[:n]); werr != nil {
@@ -270,6 +273,9 @@ func (c *Client) Upload(ctx context.Context, targetID, localPath, remotePath str
 		buf := make([]byte, 256*1024)
 		var total int64
 		for {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			n, rerr := src.Read(buf)
 			if n > 0 {
 				if _, werr := dst.Write(buf[:n]); werr != nil {
@@ -303,15 +309,19 @@ func (c *Client) MkdirAll(ctx context.Context, targetID, remotePath string) erro
 
 // Remove deletes a remote file or directory tree (with confirmation upstream).
 func (c *Client) Remove(ctx context.Context, targetID, remotePath string, isDir bool) error {
+	clean := path.Clean(strings.TrimSpace(remotePath))
+	if clean == "" || clean == "/" || clean == "." || clean == ".." {
+		return fmt.Errorf("禁止删除根目录或非法路径: %q", remotePath)
+	}
 	t, err := c.resolve(targetID)
 	if err != nil {
 		return err
 	}
 	return withSFTP(ctx, t, func(sc *sftp.Client) error {
 		if isDir {
-			return removeDirRecursive(sc, remotePath)
+			return removeDirRecursive(sc, clean)
 		}
-		return sc.Remove(remotePath)
+		return sc.Remove(clean)
 	})
 }
 
@@ -349,5 +359,9 @@ func (c *Client) Rename(ctx context.Context, targetID, oldPath, newPath string) 
 func LocalTempTransferPath(name string) string {
 	dir := filepath.Join(os.TempDir(), "omnibench-sftp")
 	_ = os.MkdirAll(dir, 0o755)
-	return filepath.Join(dir, name)
+	base := filepath.Base(strings.ReplaceAll(strings.TrimSpace(name), "\\", "/"))
+	if base == "" || base == "." || base == ".." {
+		base = "download"
+	}
+	return filepath.Join(dir, base)
 }

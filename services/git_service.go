@@ -855,9 +855,9 @@ func (s *GitService) loadAIConfig(sysPrompt string) (translate.AIConfig, error) 
 	if err != nil {
 		return translate.AIConfig{}, err
 	}
-	model := strings.TrimSpace(cfg.AIModel)
+	model := strings.TrimSpace(cfg.TranslateAIModel)
 	if model == "" {
-		model = strings.TrimSpace(cfg.TranslateAIModel)
+		model = strings.TrimSpace(cfg.AIModel)
 	}
 	return translate.AIConfig{
 		Protocol:     cfg.AIProtocol,

@@ -52,6 +52,26 @@ function activateTab(name: string) {
 // Port inspector
 // ---------------------------------------------------------------------------
 
+let portSearching = false;
+
+function formatMemoryInMB(raw?: string): string {
+    const s = (raw || "").trim();
+    if (!s || s === "—") return "—";
+    const m = s.match(/^([\d,\s.]+)\s*([KMGTP]?B?)?$/i);
+    if (!m) return s;
+    const num = Number(m[1].replace(/[,\s]/g, ""));
+    if (!Number.isFinite(num)) return s;
+    const unit = (m[2] || "K").toUpperCase().replace(/B$/, "");
+    let mb = num;
+    if (unit === "" || unit === "B") mb = num / (1024 * 1024);
+    else if (unit === "K") mb = num / 1024;
+    else if (unit === "M") mb = num;
+    else if (unit === "G") mb = num * 1024;
+    else if (unit === "T") mb = num * 1024 * 1024;
+    else return s;
+    return `${mb >= 100 ? mb.toFixed(1) : mb.toFixed(2)} M`;
+}
+
 function renderPortRows(rows: Array<PortEntry & { proc?: ProcessInfo }>) {
     const tbody = byId("tb-port-rows");
     tbody.innerHTML = "";
@@ -60,6 +80,8 @@ function renderPortRows(rows: Array<PortEntry & { proc?: ProcessInfo }>) {
         return;
     }
     for (const r of rows) {
+        const rawMem = r.proc?.memory || "";
+        const formattedMem = formatMemoryInMB(rawMem);
         const tr = document.createElement("tr");
         tr.innerHTML = `
             <td><span class="pill">${escapeHtml(r.protocol)}</span></td>
@@ -67,7 +89,7 @@ function renderPortRows(rows: Array<PortEntry & { proc?: ProcessInfo }>) {
             <td><span class="status-meta">${escapeHtml(r.state || "—")}</span></td>
             <td class="mono">${r.pid}</td>
             <td><span class="c-name">${escapeHtml(r.proc?.name || "")}</span></td>
-            <td class="mono status-meta">${escapeHtml(r.proc?.memory || "—")}</td>
+            <td class="mono status-meta" title="${escapeHtml(rawMem || "未知")}">${escapeHtml(formattedMem)}</td>
             <td></td>
         `;
         const killBtn = document.createElement("button");
@@ -80,11 +102,15 @@ function renderPortRows(rows: Array<PortEntry & { proc?: ProcessInfo }>) {
                 `结束进程 ${r.proc?.name || r.pid} (PID ${r.pid})？`,
                 `将使用 taskkill /F /T 强制结束该进程及其子进程，可能造成未保存数据丢失。`,
                 async () => {
+                    killBtn.disabled = true;
+                    killBtn.innerHTML = `<span class="tb-port-spinner is-inline" aria-hidden="true"></span><span>结束中…</span>`;
                     try {
                         await PortService.KillProcessByID(r.pid);
                         showToast(`已结束进程 ${r.pid}`, "success");
                         await findPort(false);
                     } catch (err) {
+                        killBtn.disabled = false;
+                        killBtn.textContent = "结束进程";
                         showToast(describeError(err), "error");
                     }
                 },
@@ -96,6 +122,10 @@ function renderPortRows(rows: Array<PortEntry & { proc?: ProcessInfo }>) {
 }
 
 async function findPort(announce = true) {
+    if (portSearching) {
+        showToast("正在查询端口占用，请稍候…");
+        return;
+    }
     const raw = byId<HTMLInputElement>("tb-port-input").value.trim();
     const port = raw === "" ? 0 : Number(raw);
     if (raw !== "" && (!Number.isInteger(port) || port < 0 || port > 65535)) {
@@ -103,6 +133,20 @@ async function findPort(announce = true) {
         return;
     }
     hideBanner("tb-port-error");
+
+    const findBtn = byId<HTMLButtonElement>("btn-tb-port-find");
+    const progressEl = byId("tb-port-progress");
+    const tbody = byId("tb-port-rows");
+    const hadRows = lastPortResults.length > 0;
+
+    portSearching = true;
+    findBtn.disabled = true;
+    findBtn.innerHTML = `<span class="tb-port-spinner is-inline" aria-hidden="true"></span><span>查询中…</span>`;
+    progressEl.classList.remove("hidden");
+    if (!hadRows) {
+        tbody.innerHTML = `<tr><td colspan="7" class="tb-port-empty-loading"><span class="tb-port-spinner" aria-hidden="true"></span><span>正在扫描本机端口…</span></td></tr>`;
+    }
+
     try {
         const res = await PortService.InspectPort(port);
         // Merge entries with proc info by pid
@@ -116,7 +160,13 @@ async function findPort(announce = true) {
         renderPortRows(rows);
         if (announce) showToast(`找到 ${rows.length} 条记录`, "success");
     } catch (err) {
+        if (!hadRows) tbody.innerHTML = "";
         showBanner("tb-port-error", describeError(err));
+    } finally {
+        portSearching = false;
+        findBtn.disabled = false;
+        findBtn.textContent = "查找占用";
+        progressEl.classList.add("hidden");
     }
 }
 

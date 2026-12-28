@@ -166,9 +166,9 @@ export function AIModelPickerModal({
         setSaving(true);
         try {
             const cur = await SettingsService.Get();
-            if (cur.translateAiModel !== chosen) {
+            if (cur.aiModel !== chosen || cur.translateAiModel !== chosen) {
                 await SettingsService.SaveOptions(
-                    new SettingsData({ ...cur, translateAiModel: chosen }),
+                    new SettingsData({ ...cur, aiModel: chosen, translateAiModel: chosen }),
                 );
             }
             onConfirm(chosen);

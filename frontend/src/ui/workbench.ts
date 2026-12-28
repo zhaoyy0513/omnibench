@@ -181,24 +181,30 @@ function notifyDeployOutcome(opts: {
         body.appendChild(detail);
     }
 
-    const actions = document.createElement("div");
-    actions.className = "wb-notify-actions";
-    const viewBtn = document.createElement("button");
-    viewBtn.type = "button";
-    viewBtn.className = "wb-notify-link";
-    viewBtn.textContent = "查看日志 →";
     const jumpToTab = () => {
         if (tabs.has(opts.tabId)) {
             showWorkbench();
             activateTab(opts.tabId);
         }
     };
-    viewBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        jumpToTab();
-    });
-    actions.appendChild(viewBtn);
-    body.appendChild(actions);
+
+    if (opts.kind === "error") {
+        const actions = document.createElement("div");
+        actions.className = "wb-notify-actions";
+        const viewBtn = document.createElement("button");
+        viewBtn.type = "button";
+        viewBtn.className = "wb-notify-link";
+        viewBtn.textContent = "查看日志 →";
+        viewBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            jumpToTab();
+        });
+        actions.appendChild(viewBtn);
+        body.appendChild(actions);
+        card.addEventListener("click", jumpToTab);
+    } else {
+        card.style.cursor = "default";
+    }
 
     let dismissTimer: number | null = null;
     const removeCard = () => {
@@ -221,7 +227,6 @@ function notifyDeployOutcome(opts: {
         removeCard();
     });
 
-    card.addEventListener("click", jumpToTab);
     card.append(icon, body, closeBtn);
     stack.prepend(card);
 
@@ -230,11 +235,11 @@ function notifyDeployOutcome(opts: {
         stack.lastElementChild?.remove();
     }
 
-    // Success cards auto-dismiss after 6.5s (pausing while hovered); errors stay pinned
+    // Success cards auto-dismiss after 60s (pausing while hovered); errors stay pinned
     if (opts.kind === "success") {
         const startTimer = () => {
             if (dismissTimer !== null) window.clearTimeout(dismissTimer);
-            dismissTimer = window.setTimeout(removeCard, 6500);
+            dismissTimer = window.setTimeout(removeCard, 60000);
         };
         card.addEventListener("mouseenter", () => {
             if (dismissTimer !== null) {
@@ -276,6 +281,8 @@ function syncMinimizeButton() {
     btn.textContent = isMinimized ? "⌃ 展开" : "⌄ 收起";
     btn.title = isMinimized ? "展开工作台" : "收起到右下角";
     syncMinimizedPill();
+    const closeAllBtn = document.getElementById("wb-btn-close-all");
+    closeAllBtn?.classList.toggle("hidden", tabs.size <= 1);
 }
 
 function syncMinimizedPill() {
@@ -510,6 +517,8 @@ function renderTabBar() {
         host.appendChild(btn);
     }
     syncMinimizedPill();
+    const closeAllBtn = document.getElementById("wb-btn-close-all");
+    closeAllBtn?.classList.toggle("hidden", tabs.size <= 1);
 }
 
 function renderToolbar() {
@@ -1487,6 +1496,9 @@ export function initWorkbench() {
         closeAllTabs();
     });
 
+    byId("wb-btn-close-current").addEventListener("click", () => {
+        if (activeTabId) closeTab(activeTabId);
+    });
     byId("wb-btn-close-all").addEventListener("click", closeAllTabs);
 
     // Drag Resizer

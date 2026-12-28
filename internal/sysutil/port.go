@@ -94,7 +94,9 @@ func parseTasklistCSVLine(line string) (ProcessInfo, error) {
 func runCapture(ctx context.Context, timeout time.Duration, name string, args ...string) (string, error) {
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	out, err := exec.CommandContext(cctx, name, args...).CombinedOutput()
+	cmd := exec.CommandContext(cctx, name, args...)
+	hideWindow(cmd)
+	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
 

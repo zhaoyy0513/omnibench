@@ -140,7 +140,7 @@ export function StagingView({
             const res = await GitService.GenerateCommitMessage(repoPath);
             if (res.text) {
                 setCommitMsg(res.text);
-                showToast("✨ 已生成 Commit Message，可按需微调后提交", "success");
+                showToast(`✨ 已由 ${model} 生成 Commit Message，可按需微调后提交`, "success");
             }
         } catch (err) {
             const msg = describeError(err);

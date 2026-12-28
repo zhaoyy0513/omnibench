@@ -11,10 +11,11 @@ import "./styles/launcher.css";
 import "./styles/translator.css";
 import "./styles/git.css";
 
+import { Events } from "@wailsio/runtime";
 import { WindowService } from "../bindings/omnibench/services";
 import { restoreTargetSnapshot, state, type ViewName } from "./state";
 import { byId } from "./utils";
-import { closeConfirm, initConfirmDialog } from "./ui/toast-confirm";
+import { closeConfirm, initConfirmDialog, showToast } from "./ui/toast-confirm";
 import {
     closeSettingsModal,
     closeWallpaperPreviewModal,
@@ -95,6 +96,18 @@ async function boot() {
             onTogglePeek: togglePeekWallpaper,
         });
         await loadSettings();
+        Events.On("window:launcher-restored", (ev) => {
+            const reason = String((ev as { data?: unknown })?.data ?? "");
+            host.classList.remove("tray-rise-in");
+            void host.offsetWidth;
+            host.classList.add("tray-rise-in");
+            window.setTimeout(() => host.classList.remove("tray-rise-in"), 420);
+            if (reason === "single-instance") {
+                showToast("检测到 OmniBench 已在后台运行，已从右下角托盘唤起当前实例", "neutral", {
+                    durationMs: 4000,
+                });
+            }
+        });
         const hadPending = initOnboardingWindowBridge("launcher", () => {});
         if (!hadPending) {
             maybeStartOnboarding("launcher", { delayMs: 600 });

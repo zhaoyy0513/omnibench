@@ -1,6 +1,7 @@
 package sftpclient
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -45,5 +46,26 @@ func TestLocalTempTransferPath(t *testing.T) {
 	if runtime.GOOS == "windows" && !filepath.IsAbs(p) {
 		t.Fatalf("not absolute: %q", p)
 	}
+	for _, tc := range []struct{ in, want string }{
+		{`C:\foo\bar\report.txt`, "report.txt"},
+		{"../../etc/passwd", "passwd"},
+		{"", "download"},
+		{"..", "download"},
+		{".", "download"},
+	} {
+		got := filepath.Base(LocalTempTransferPath(tc.in))
+		if got != tc.want {
+			t.Errorf("LocalTempTransferPath(%q) base = %q, want %q", tc.in, got, tc.want)
+		}
+	}
 	_ = os.RemoveAll(filepath.Dir(p))
+}
+
+func TestRemoveRejectsDangerousPaths(t *testing.T) {
+	c := New(nil)
+	for _, bad := range []string{"", "   ", "/", "///", ".", "..", "/a/.."} {
+		if err := c.Remove(context.Background(), "any", bad, true); err == nil {
+			t.Errorf("Remove(%q) expected error, got nil", bad)
+		}
+	}
 }

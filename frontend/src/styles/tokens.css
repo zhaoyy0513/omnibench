@@ -371,8 +371,7 @@ body.has-bg .workbench,
 body.has-bg .context-bar,
 body.has-bg .context-bar-left,
 body.has-bg #context-host-hint,
-body.has-bg #btn-random-wallpaper,
-body.has-bg #btn-topbar-settings {
+body.has-bg .omni-util-btn:not(.peek-wallpaper-btn) {
     transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
@@ -380,19 +379,19 @@ body.has-bg.peek-wallpaper .views-host > .main-view,
 body.has-bg.peek-wallpaper .workbench,
 body.has-bg.peek-wallpaper .context-bar-left,
 body.has-bg.peek-wallpaper #context-host-hint,
-body.has-bg.peek-wallpaper #btn-random-wallpaper,
-body.has-bg.peek-wallpaper #btn-topbar-settings {
+body.has-bg.peek-wallpaper .omni-util-btn:not(.peek-wallpaper-btn) {
     opacity: 0 !important;
     pointer-events: none !important;
 }
 
-body.has-bg.peek-wallpaper .context-bar {
+body.has-bg.peek-wallpaper .context-bar,
+body.has-bg.peek-wallpaper .omni-util-group {
     background: transparent !important;
-    border-bottom-color: transparent !important;
+    border-color: transparent !important;
     backdrop-filter: none !important;
 }
 
-body.has-bg.peek-wallpaper #btn-peek-wallpaper {
+body.has-bg.peek-wallpaper .peek-wallpaper-btn {
     background: linear-gradient(135deg, #2563eb, #4f46e5) !important;
     color: #ffffff !important;
     border-color: rgba(255, 255, 255, 0.55) !important;
@@ -401,6 +400,6 @@ body.has-bg.peek-wallpaper #btn-peek-wallpaper {
     opacity: 1 !important;
     pointer-events: auto !important;
 }
-body.has-bg.peek-wallpaper #btn-peek-wallpaper:hover {
+body.has-bg.peek-wallpaper .peek-wallpaper-btn:hover {
     filter: brightness(1.08);
 }

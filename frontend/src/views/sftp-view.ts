@@ -12,9 +12,11 @@ let sftpDir = "";
 let sftpTargetId = "";
 let sftpEntries: FileEntry[] = [];
 let sftpEditingPath: string | null = null;
+let sftpSaving = false;
+let sftpUploading = false;
 
 function basename(p: string): string {
-    const i = p.lastIndexOf("/");
+    const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
     return i >= 0 ? p.slice(i + 1) : p;
 }
 
@@ -116,6 +118,7 @@ async function navigate(dir: string, announce = false) {
         return;
     }
     byId("sftp-nonssh-tip").classList.add("hidden");
+    clearError();
     sftpTargetId = tg.id;
     byId("sftp-sync-status").textContent = "加载中…";
     try {
@@ -192,7 +195,8 @@ export function closeSftpEditor(): void {
 }
 
 async function saveEditor() {
-    if (!sftpEditingPath) return;
+    if (!sftpEditingPath || sftpSaving) return;
+    sftpSaving = true;
     const content = byId<HTMLTextAreaElement>("sftp-edit-content").value;
     try {
         await SftpService.SftpWrite(sftpTargetId, sftpEditingPath, content);
@@ -200,20 +204,26 @@ async function saveEditor() {
         closeEditor();
     } catch (err) {
         showToast(`保存失败：${describeError(err)}`, "error");
+    } finally {
+        sftpSaving = false;
     }
 }
 
 async function uploadFile() {
-    if (!sftpDir) return;
+    if (!sftpDir || sftpUploading) return;
+    sftpUploading = true;
     try {
         const local = await SettingsService.PickFile("选择要上传的本机文件", "");
         if (!local) return;
-        showToast(`正在上传 ${basename(local)}…`);
-        await SftpService.SftpUpload(sftpTargetId, local, sftpDir.replace(/\/$/, "") + "/" + basename(local));
+        const name = basename(local);
+        showToast(`正在上传 ${name}…`);
+        await SftpService.SftpUpload(sftpTargetId, local, sftpDir.replace(/\/$/, "") + "/" + name);
         showToast("上传完成", "success");
         await navigate(sftpDir);
     } catch (err) {
         showToast(`上传失败：${describeError(err)}`, "error");
+    } finally {
+        sftpUploading = false;
     }
 }
 

@@ -11,9 +11,11 @@ import (
 )
 
 const EventLauncherCloseRequested = "window:launcher-close-requested"
+const EventLauncherRestored = "window:launcher-restored"
 
 func init() {
 	application.RegisterEvent[struct{}](EventLauncherCloseRequested)
+	application.RegisterEvent[string](EventLauncherRestored)
 }
 
 // WindowService manages independent top-level OS windows for each OmniBench
@@ -160,6 +162,12 @@ func (w *WindowService) OpenTool(tool string) error {
 
 // FocusLauncher brings the main OmniBench hub window back from the system tray.
 func (w *WindowService) FocusLauncher() {
+	w.RestoreLauncherFromTray("focus")
+}
+
+// RestoreLauncherFromTray shows, unminimizes, and focuses the launcher window,
+// emitting EventLauncherRestored so the UI plays its bottom-right tray-rise animation.
+func (w *WindowService) RestoreLauncherFromTray(reason string) {
 	w.mu.Lock()
 	win := w.windows["launcher"]
 	w.mu.Unlock()
@@ -167,6 +175,9 @@ func (w *WindowService) FocusLauncher() {
 		win.Show()
 		win.UnMinimise()
 		win.Focus()
+	}
+	if app := application.Get(); app != nil {
+		app.Event.Emit(EventLauncherRestored, reason)
 	}
 }
 

@@ -44,28 +44,178 @@
 }
 
 .git-sidebar-head {
-    container-type: inline-size;
-    padding: 10px 10px 8px;
+    padding: 10px 10px 9px;
     border-bottom: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 8px;
 }
 
-.git-sidebar-actions {
-    display: grid;
-    grid-template-columns: 1fr 1.4fr 1fr 28px 28px;
+/* Unified 8px-radius Top-Left Toolbar Controls */
+.git-sidebar-toolbar {
+    display: flex;
     align-items: center;
+    gap: 6px;
+}
+.git-tool-btn {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
+}
+.git-tool-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+}
+.git-tool-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.git-tool-btn-primary {
+    background: var(--accent);
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.git-tool-btn-primary:hover:not(:disabled) {
+    background: var(--accent);
+    filter: brightness(1.08);
+}
+.git-tool-icon-btn {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.git-tool-icon-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text);
+}
+.git-tool-icon-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.git-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.git-search-icon {
+    position: absolute;
+    left: 9px;
+    color: var(--text-faint);
+    pointer-events: none;
+}
+.git-search-input {
+    width: 100%;
+    height: 30px;
+    padding: 0 10px 0 29px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.git-search-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-dim);
+}
+
+.git-overview-btn {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-size: 12.2px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.git-overview-btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+}
+.git-overview-btn.active {
+    background: var(--accent-dim);
+    border-color: var(--accent-border);
+    color: var(--accent);
+}
+.git-overview-count {
+    margin-left: auto;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10.8px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--bg-surface-2);
+    color: var(--text-muted);
+}
+.git-overview-btn.active .git-overview-count {
+    background: rgba(59, 130, 246, 0.16);
+    color: var(--accent);
+}
+
+.git-side-seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 3px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
 }
-.git-sidebar-actions > button {
-    padding-inline: 0;
-    gap: 4px;
+.git-side-seg-btn {
+    height: 26px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
 }
-@container (width < 250px) {
-    .git-sidebar-actions > button:has(span) svg {
-        display: none;
-    }
+.git-side-seg-btn:hover {
+    color: var(--text);
+}
+.git-side-seg-btn.active {
+    background: var(--bg-elevated);
+    color: var(--accent);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .git-sidebar-tree {
@@ -697,4 +847,103 @@
 }
 .git-ops-item:hover {
     background: var(--bg-surface-2);
+}
+
+/* Overview Board Collapsible Tree Table */
+.git-tree-expand-btn {
+    margin-left: 4px;
+    padding: 4px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11.2px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.git-tree-expand-btn:hover {
+    background: var(--bg-surface-2);
+    border-color: var(--border-strong);
+    color: var(--text);
+}
+.git-ov-child-row {
+    background: rgba(148, 163, 184, 0.045);
+}
+.git-ov-chevron {
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-faint);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+.git-ov-chevron:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+}
+.git-ov-branch-line {
+    width: 18px;
+    text-align: center;
+    color: var(--text-faint);
+    opacity: 0.6;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    flex-shrink: 0;
+    user-select: none;
+}
+.git-ov-subtree-pill {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+.git-ov-owner-chip {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* High-Contrast Frosted Satin Glass Over Wallpapers */
+body.has-bg .git-sidebar,
+body.has-bg .git-topbar,
+body.has-bg .git-center {
+    backdrop-filter: blur(22px) saturate(1.4);
+}
+:root[data-theme="light"] body.has-bg .git-sidebar {
+    background: rgba(255, 255, 255, 0.86);
+    border-right-color: rgba(15, 23, 42, 0.08);
+}
+:root[data-theme="light"] body.has-bg .git-topbar {
+    background: rgba(255, 255, 255, 0.88);
+    border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+:root[data-theme="light"] body.has-bg .git-center {
+    background: rgba(248, 250, 252, 0.82);
+}
+:root[data-theme="dark"] body.has-bg .git-sidebar {
+    background: rgba(15, 19, 29, 0.84);
+    border-right-color: rgba(255, 255, 255, 0.1);
+}
+:root[data-theme="dark"] body.has-bg .git-topbar {
+    background: rgba(15, 19, 29, 0.86);
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+:root[data-theme="dark"] body.has-bg .git-center {
+    background: rgba(11, 14, 20, 0.8);
 }

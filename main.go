@@ -3,11 +3,15 @@ package main
 import (
 	"embed"
 	"log"
+	"sync/atomic"
 
+	"omnibench/internal/appdata"
 	"omnibench/internal/gitops"
 	"omnibench/internal/project"
 	"omnibench/internal/settings"
+	"omnibench/internal/singleinstance"
 	"omnibench/internal/target"
+	"omnibench/internal/version"
 	"omnibench/services"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -20,6 +24,39 @@ var assets embed.FS
 var appIcon []byte
 
 func main() {
+	var winSvcPtr atomic.Pointer[services.WindowService]
+	verInfo := version.Info()
+	dataDir, dirErr := appdata.ResolveDir()
+	var guard *singleinstance.Guard
+	if dirErr != nil {
+		log.Printf("singleinstance dir warning: %v", dirErr)
+	} else {
+		var shouldContinue bool
+		var siErr error
+		guard, shouldContinue, siErr = singleinstance.AcquireOrHandoff(
+			dataDir,
+			verInfo.FullVersion,
+			verInfo.BuildDate,
+			func() {
+				if ws := winSvcPtr.Load(); ws != nil {
+					ws.RestoreLauncherFromTray("single-instance")
+				}
+			},
+			func() {
+				if ws := winSvcPtr.Load(); ws != nil {
+					ws.QuitApp(false)
+				}
+			},
+		)
+		if siErr != nil {
+			log.Printf("singleinstance init warning: %v", siErr)
+		}
+		if !shouldContinue {
+			return
+		}
+		defer guard.Close()
+	}
+
 	targetStore, err := target.NewStore()
 	if err != nil {
 		log.Fatal(err)
@@ -56,6 +93,7 @@ func main() {
 	translateService := services.NewTranslateService(settingsStore)
 	gitService := services.NewGitService(gitStore, projectStore, settingsStore)
 	windowService := services.NewWindowService(settingsStore)
+	winSvcPtr.Store(windowService)
 
 	app := application.New(application.Options{
 		Name:        "OmniBench",
@@ -98,7 +136,7 @@ func main() {
 	tray.SetTooltip("OmniBench · All-in-One Productivity Workspace")
 	trayMenu := app.NewMenu()
 	trayMenu.Add("打开 OmniBench 主窗口").OnClick(func(_ *application.Context) {
-		windowService.FocusLauncher()
+		windowService.RestoreLauncherFromTray("tray")
 	})
 	trayMenu.AddSeparator()
 	trayMenu.Add("容器与部署 (Deploy)").OnClick(func(_ *application.Context) {
@@ -119,10 +157,10 @@ func main() {
 	})
 	tray.SetMenu(trayMenu)
 	tray.OnClick(func() {
-		windowService.FocusLauncher()
+		windowService.RestoreLauncherFromTray("tray")
 	})
 	tray.OnDoubleClick(func() {
-		windowService.FocusLauncher()
+		windowService.RestoreLauncherFromTray("tray")
 	})
 
 	if err := app.Run(); err != nil {

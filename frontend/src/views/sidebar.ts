@@ -662,12 +662,12 @@ export function initSidebar() {
         renderQuickSidebarList();
     });
 
-    // Return to OmniBench Launcher Hub & quick language toggle in sidebar footer
-    byId("btn-open-launcher").addEventListener("click", () => {
+    // Return to OmniBench Launcher Hub & quick language toggle (now unified in top-right bar)
+    document.getElementById("btn-open-launcher")?.addEventListener("click", () => {
         void WindowService.FocusLauncher();
     });
 
-    byId("btn-quick-lang").addEventListener("click", async () => {
+    document.getElementById("btn-quick-lang")?.addEventListener("click", async () => {
         const cur = getLangSetting();
         const next = cur === "zh" ? "en" : "zh";
         setLangSetting(next);

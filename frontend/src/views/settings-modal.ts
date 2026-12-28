@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { Events } from "@wailsio/runtime";
-import { SettingsService } from "../../bindings/omnibench/services";
+import { SettingsService, WindowService } from "../../bindings/omnibench/services";
 import { MigrateItem, type MigrateDirSummary, type MigrateProgressEvent } from "../../bindings/omnibench/services/models";
 import { Data as SettingsData } from "../../bindings/omnibench/internal/settings/models";
 import type { FetchResult as WallpaperFetchResult } from "../../bindings/omnibench/internal/wallpaper/models";
@@ -17,7 +17,7 @@ import {
     type ThemeMode,
     type UiDensity,
 } from "../state";
-import { applyLanguageToDOM, setLangSetting } from "../i18n";
+import { applyLanguageToDOM, getLangSetting, setLangSetting } from "../i18n";
 import { byId, describeError } from "../utils";
 import { showToast } from "../ui/toast-confirm";
 import {
@@ -111,39 +111,90 @@ function syncRevertButtons() {
     byId("btn-wp-revert").classList.toggle("hidden", !hasPreviousBg);
 }
 
-// Scope banner + sync checkbox inside the random-wallpaper preview modal.
+// Multi-select target modules for syncing the applied wallpaper.
+const wpSyncTargets = new Set<string>();
+
+function syncWpTriggerLabel() {
+    const labelEl = document.getElementById("wp-sync-trigger-label");
+    if (!labelEl) return;
+    const mod = currentModuleId();
+    const available = Object.keys(MODULE_WALLPAPER_NAMES).filter((k) => k !== mod);
+    const chosen = available.filter((k) => wpSyncTargets.has(k));
+    if (chosen.length === 0) {
+        labelEl.textContent = "仅当前模块";
+    } else if (chosen.length === available.length) {
+        labelEl.textContent = "全部模块";
+    } else if (chosen.length <= 2) {
+        labelEl.textContent = chosen.map((k) => MODULE_WALLPAPER_NAMES[k]).join("、");
+    } else {
+        labelEl.textContent = `${MODULE_WALLPAPER_NAMES[chosen[0]]} 等 ${chosen.length} 个模块`;
+    }
+}
+
+function renderWpSyncPicker() {
+    const list = document.getElementById("wp-sync-list");
+    if (!list) return;
+    const mod = currentModuleId();
+    list.innerHTML = "";
+    for (const [id, name] of Object.entries(MODULE_WALLPAPER_NAMES)) {
+        if (id === mod) continue;
+        const lbl = document.createElement("label");
+        lbl.className = "wp-sync-item";
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = wpSyncTargets.has(id);
+        chk.dataset.syncMod = id;
+        chk.addEventListener("change", () => {
+            if (chk.checked) wpSyncTargets.add(id);
+            else wpSyncTargets.delete(id);
+            syncWpTriggerLabel();
+        });
+        const txt = document.createElement("span");
+        txt.textContent = id === "launcher" ? "启动台（含跟随模块）" : name;
+        lbl.append(chk, txt);
+        list.appendChild(lbl);
+    }
+    syncWpTriggerLabel();
+}
+
+// Scope banner + multi-select sync dropdown inside the random-wallpaper preview modal.
 function syncWallpaperScopeUI() {
     const mod = currentModuleId();
     const isLauncher = mod === "launcher";
-    const syncRow = document.getElementById("wp-sync-launcher-row");
-    syncRow?.classList.toggle("hidden", isLauncher);
     const followBtn = document.getElementById("btn-wp-follow-launcher");
     followBtn?.classList.toggle("hidden", isLauncher || currentModuleOverride === null);
     const hint = document.getElementById("wp-scope-hint");
     if (hint) {
         hint.textContent = isLauncher
-            ? "正在更换「启动台壁纸」：所有跟随启动台的模块会同步更新"
-            : `正在为「${MODULE_WALLPAPER_NAMES[mod]}」设置独立壁纸${currentModuleOverride ? "" : "（当前跟随启动台）"}，不影响其他模块`;
+            ? "正在更换「启动台壁纸」：跟随启动台的模块会自动同步，也可勾选下方指定模块覆盖"
+            : `正在为「${MODULE_WALLPAPER_NAMES[mod]}」设置独立壁纸${currentModuleOverride ? "" : "（当前跟随启动台）"}`;
     }
+    renderWpSyncPicker();
 }
 
-// Apply a confirmed wallpaper to the current window's scope. In non-launcher
-// modules this writes a per-module override; the checkbox can additionally
-// push the image to the launcher wallpaper.
-async function applyWallpaperForCurrentScope(dataUrl: string, opacity: number): Promise<boolean> {
+// Apply a confirmed wallpaper to the current window's scope plus any extra
+// modules checked in the "同步到" multi-select dropdown.
+async function applyWallpaperForCurrentScope(dataUrl: string, opacity: number): Promise<string[]> {
     const mod = currentModuleId();
     if (mod === "launcher") {
         await SettingsService.SetBackground(dataUrl, opacity);
         currentModuleOverride = null;
-        return true;
+    } else {
+        modulePrevOverride = currentModuleOverride;
+        await SettingsService.SetModuleWallpaper(mod, dataUrl);
+        currentModuleOverride = dataUrl;
     }
-    const syncEl = document.getElementById("wp-sync-launcher") as HTMLInputElement | null;
-    const sync = syncEl?.checked ?? false;
-    modulePrevOverride = currentModuleOverride;
-    await SettingsService.SetModuleWallpaper(mod, dataUrl);
-    currentModuleOverride = dataUrl;
-    if (sync) await SettingsService.SetBackground(dataUrl, opacity);
-    return sync;
+    const syncedNames: string[] = [];
+    for (const targetMod of wpSyncTargets) {
+        if (targetMod === mod || !MODULE_WALLPAPER_NAMES[targetMod]) continue;
+        if (targetMod === "launcher") {
+            await SettingsService.SetBackground(dataUrl, opacity);
+        } else {
+            await SettingsService.SetModuleWallpaper(targetMod, dataUrl);
+        }
+        syncedNames.push(MODULE_WALLPAPER_NAMES[targetMod]);
+    }
+    return syncedNames;
 }
 
 // Session-scoped revert for module overrides (the launcher keeps using the
@@ -971,6 +1022,8 @@ export function openRandomWallpaperModal() {
         byId<HTMLSelectElement>("setting-wp-source").value || "cn_acg";
     byId("wp-preview-error").classList.add("hidden");
     byId("wp-preview-loader").classList.add("hidden");
+    wpSyncTargets.clear();
+    document.getElementById("wp-sync-popover")?.classList.add("hidden");
     syncWallpaperScopeUI();
     byId("wallpaper-preview-modal").classList.remove("hidden");
 
@@ -997,12 +1050,39 @@ export function openRandomWallpaperModal() {
     }
 }
 
+export function focusLauncherHub() {
+    void WindowService.FocusLauncher();
+}
+
+export async function toggleQuickLanguage() {
+    const cur = getLangSetting();
+    const next = cur === "zh" ? "en" : "zh";
+    setLangSetting(next);
+    applyLanguageToDOM();
+    const sel = document.getElementById("setting-language") as HTMLSelectElement | null;
+    if (sel) sel.value = next;
+    onLanguageChanged?.();
+    await SettingsService.SetLanguage(next).catch(() => {});
+    showToast(next === "zh" ? "已切换为中文" : "Switched to English");
+}
+
+function setPeekButtonsState(on: boolean) {
+    document.querySelectorAll<HTMLElement>(".peek-wallpaper-btn").forEach((b) => {
+        if (!b.dataset.origHtml) {
+            b.dataset.origHtml = b.innerHTML;
+        }
+        if (on) {
+            b.innerHTML = `<span>✕ 恢复 (ESC)</span>`;
+        } else {
+            b.innerHTML = b.dataset.origHtml;
+        }
+    });
+}
+
 export function exitPeekWallpaper(): boolean {
     if (!document.body.classList.contains("peek-wallpaper")) return false;
     document.body.classList.remove("peek-wallpaper");
-    document.querySelectorAll(".peek-wallpaper-btn").forEach((b) => {
-        b.textContent = "👁 赏图";
-    });
+    setPeekButtonsState(false);
     return true;
 }
 
@@ -1012,9 +1092,7 @@ export function togglePeekWallpaper() {
         return;
     }
     const on = document.body.classList.toggle("peek-wallpaper");
-    document.querySelectorAll(".peek-wallpaper-btn").forEach((b) => {
-        b.textContent = on ? "✕ 恢复面板 (ESC)" : "👁 赏图";
-    });
+    setPeekButtonsState(on);
 }
 
 export function initSettingsModal() {
@@ -1031,8 +1109,46 @@ export function initSettingsModal() {
         }
     });
 
-    // 1-Click Peek Wallpaper on top-right button or top-left brand avatar!
-    byId("btn-peek-wallpaper").addEventListener("click", togglePeekWallpaper);
+    // Unified [data-omni-action] delegate for HTML top-right utility bars
+    document.addEventListener("click", (e) => {
+        const target = e.target as HTMLElement | null;
+        if (!target) return;
+
+        // Close multi-select wallpaper sync popover when clicking outside
+        const syncPopover = document.getElementById("wp-sync-popover");
+        if (syncPopover && !syncPopover.classList.contains("hidden") && !target.closest(".wp-sync-wrap")) {
+            syncPopover.classList.add("hidden");
+        }
+
+        const btn = target.closest<HTMLElement>("[data-omni-action]");
+        if (!btn) return;
+        const action = btn.dataset.omniAction;
+        if (action === "launcher") focusLauncherHub();
+        else if (action === "lang") void toggleQuickLanguage();
+        else if (action === "wallpaper") openRandomWallpaperModal();
+        else if (action === "peek") togglePeekWallpaper();
+        else if (action === "settings") openSettingsAt("general");
+        else if (action === "ai-settings") openAISettingsPane();
+    });
+
+    // Multi-select wallpaper sync popover controls
+    document.getElementById("wp-sync-trigger")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("wp-sync-popover")?.classList.toggle("hidden");
+    });
+    document.getElementById("wp-sync-all")?.addEventListener("click", () => {
+        const mod = currentModuleId();
+        for (const id of Object.keys(MODULE_WALLPAPER_NAMES)) {
+            if (id !== mod) wpSyncTargets.add(id);
+        }
+        renderWpSyncPicker();
+    });
+    document.getElementById("wp-sync-clear")?.addEventListener("click", () => {
+        wpSyncTargets.clear();
+        renderWpSyncPicker();
+    });
+
+    // 1-Click Peek Wallpaper on top-left brand avatar!
     byId("brand-avatar-btn").addEventListener("click", () => {
         if (currentBgUrl) {
             togglePeekWallpaper();
@@ -1042,7 +1158,7 @@ export function initSettingsModal() {
         }
     });
 
-    byId("btn-open-settings").addEventListener("click", () => {
+    document.getElementById("btn-open-settings")?.addEventListener("click", () => {
         showSettingsPane("general");
         byId("settings-modal").classList.remove("hidden");
     });
@@ -1347,16 +1463,8 @@ export function initSettingsModal() {
         applySettingsSearch((e.target as HTMLInputElement).value);
     });
 
-    // Random Wallpaper triggers & source controls
-    byId("btn-random-wallpaper").addEventListener("click", openRandomWallpaperModal);
+    // Random Wallpaper trigger inside Appearance settings
     byId("btn-settings-random-bg").addEventListener("click", openRandomWallpaperModal);
-    document.getElementById("md-btn-wallpaper")?.addEventListener("click", openRandomWallpaperModal);
-    document.getElementById("md-btn-settings")?.addEventListener("click", () => openSettingsAt("general"));
-    document.getElementById("btn-topbar-settings")?.addEventListener("click", () => openSettingsAt("general"));
-    // Developer Toolbox module (per-module wallpaper rule from AGENTS.md)
-    document.getElementById("tb-btn-wallpaper")?.addEventListener("click", openRandomWallpaperModal);
-    document.getElementById("tb-btn-peek-wallpaper")?.addEventListener("click", togglePeekWallpaper);
-    document.getElementById("tb-btn-ai-settings")?.addEventListener("click", () => openAISettingsPane());
 
     byId<HTMLSelectElement>("setting-wp-source").addEventListener("change", async () => {
         syncWallpaperSourceRows();
@@ -1574,18 +1682,20 @@ export function initSettingsModal() {
                 `来源：${cur.source} · 已优化至 ${analyzed.width}×${analyzed.height} 高清 WebP`;
 
             const bgOp = Number(byId<HTMLInputElement>("setting-bg-opacity").value) || 92;
-            const syncedLauncher = await applyWallpaperForCurrentScope(analyzed.dataUrl, bgOp);
+            const syncedNames = await applyWallpaperForCurrentScope(analyzed.dataUrl, bgOp);
             hasPreviousBg = true;
             syncRevertButtons();
             refreshWallpaperDOM();
             setWallpaperPreviewMini(false);
             resetWallpaperDialogPosition();
             byId("wallpaper-preview-modal").classList.add("hidden");
-            const scopeText = isLauncher
-                ? "启动台壁纸"
-                : syncedLauncher
-                    ? `「${MODULE_WALLPAPER_NAMES[mod]}」并同步为启动台壁纸`
-                    : `「${MODULE_WALLPAPER_NAMES[mod]}」独立壁纸`;
+            const baseScope = isLauncher ? "启动台壁纸" : `「${MODULE_WALLPAPER_NAMES[mod]}」`;
+            const scopeText =
+                syncedNames.length > 0
+                    ? `${baseScope}并同步到 ${syncedNames.join("、")}`
+                    : isLauncher
+                        ? "启动台壁纸"
+                        : `${baseScope}独立壁纸`;
             showToast(
                 `已替换${scopeText}（${cur.source} · ${analyzed.width}×${analyzed.height}）`,
                 "success",

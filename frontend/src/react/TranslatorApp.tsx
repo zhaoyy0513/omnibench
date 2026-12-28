@@ -8,7 +8,6 @@ import {
     ClipboardPaste,
     Code2,
     Copy,
-    Dice5,
     Eraser,
     Eye,
     FileCode2,
@@ -16,7 +15,6 @@ import {
     History,
     Loader2,
     Plus,
-    Settings,
     Sparkles,
     Square,
     Trash2,
@@ -31,6 +29,7 @@ import { SettingsUpdated } from "../../bindings/events";
 import { copyText, describeError, escapeHtml } from "../utils";
 import { openConfirm, showToast } from "../ui/toast-confirm";
 import { Button } from "../components/ui/Button";
+import { ModuleUtilBar } from "../components/ui/ModuleUtilBar";
 import { Combobox, type ComboboxOption } from "../components/ui/Combobox";
 import { SegmentedControl } from "../components/ui/SegmentedControl";
 import { cn } from "../lib/cn";
@@ -551,10 +550,6 @@ export function TranslatorApp({
                         />
                     </div>
 
-                    <Button data-tour="tr-ai-settings" variant="ghost" size="xs" onClick={handleOpenAISettings} title="配置全局 AI 模型、协议与 Key">
-                        <Settings className="w-3.5 h-3.5" />
-                        <span>AI 设置</span>
-                    </Button>
                     <Button
                         data-tour="tr-glossary-btn"
                         variant="ghost"
@@ -565,9 +560,13 @@ export function TranslatorApp({
                         <BookMarked className="w-3.5 h-3.5" />
                         <span>术语表{glossary.length > 0 ? ` · ${glossary.length}` : ""}</span>
                     </Button>
-                    <Button variant="ghost" size="xs" onClick={onOpenWallpaper} title="随机换壁纸">
-                        <Dice5 className="w-3.5 h-3.5" />
-                    </Button>
+                    <ModuleUtilBar
+                        onOpenWallpaper={onOpenWallpaper}
+                        onOpenSettings={handleOpenAISettings}
+                        settingsLabel="AI 设置"
+                        settingsTitle="配置全局 AI 模型、协议与 Key"
+                        settingsTourId="tr-ai-settings"
+                    />
                 </div>
             </motion.div>
 

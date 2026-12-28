@@ -166,9 +166,16 @@ func TestWorktreeLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, _ = ListWorktrees(ctx, dir)
+	canonicalPath := func(p string) string {
+		if resolved, rErr := filepath.EvalSymlinks(p); rErr == nil {
+			return filepath.Clean(resolved)
+		}
+		return filepath.Clean(p)
+	}
+	wantWT := canonicalPath(wtDir)
 	locked := false
 	for _, wt := range list {
-		if strings.EqualFold(filepath.Clean(wt.Path), filepath.Clean(wtDir)) && wt.IsLocked && wt.Reason == "wip" {
+		if strings.EqualFold(canonicalPath(wt.Path), wantWT) && wt.IsLocked && wt.Reason == "wip" {
 			locked = true
 		}
 	}

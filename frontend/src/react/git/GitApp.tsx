@@ -2,7 +2,6 @@ import * as React from "react";
 import {
     ArrowLeft,
     ChevronDown,
-    Dice5,
     Download,
     FileDiff,
     FolderOpen,
@@ -12,7 +11,6 @@ import {
     Link2,
     Pin,
     RefreshCw,
-    Settings,
     Tag,
     Terminal,
     Trash2,
@@ -28,6 +26,7 @@ import type {
 import { copyText, describeError } from "../../utils";
 import { openConfirm, showToast } from "../../ui/toast-confirm";
 import { Button } from "../../components/ui/Button";
+import { ModuleUtilBar } from "../../components/ui/ModuleUtilBar";
 import { maybeStartOnboarding } from "../../ui/onboarding";
 import { RepoSidebar, type GitHistoryItem } from "./RepoSidebar";
 import { RepoKindBadge } from "./RepoKindBadge";
@@ -426,13 +425,10 @@ export function GitApp({ onOpenSettings, onOpenWallpaper }: GitAppProps) {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                    <Button variant="ghost" size="xs" onClick={onOpenWallpaper} title="随机换壁纸">
-                        <Dice5 className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button variant="secondary" size="xs" onClick={onOpenSettings} title="偏好设置（AI / 主题 / 新手引导）">
-                        <Settings className="w-3.5 h-3.5" />
-                        <span>偏好设置</span>
-                    </Button>
+                    <ModuleUtilBar
+                        onOpenWallpaper={onOpenWallpaper}
+                        onOpenSettings={onOpenSettings}
+                    />
                 </div>
             </header>
 
